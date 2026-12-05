@@ -1,0 +1,14 @@
+name: 共用工程規範一致性
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  standard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-standard.mjs
+      - run: node workspace-packages/engineering-standard/scripts/check.mjs

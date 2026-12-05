@@ -1,0 +1,14 @@
+{
+  "name": "agentcraft-engineering-standard",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs && node --test",
+    "test": "node --test",
+    "sync:consumer": "node scripts/sync-consumer.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
