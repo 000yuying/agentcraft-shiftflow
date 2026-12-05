@@ -8,3 +8,6 @@ dist/
 *.key
 *.pem
 *.sqlite*
+
+__pycache__/
+.venv/
