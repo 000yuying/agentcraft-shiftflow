@@ -23,3 +23,6 @@ Dockerfile 已建立，映像建置尚未驗證；本機套件有 telemetry 與 
 
 ## STD-S005 跨專案管理盤點
 共用規範採 0.2.1 待審快照，Office 顯示版本化目標、M0～M6 與任務依賴。正式後續任務已登記於本 Repo docs/ai；本輪未展開產品業務功能，未合併或部署。實際 Git／版本／此 HEAD 的 CI 以 Portal workspace-management/repository-audit.json 的盤點時間與 SHA 為準，快照不是即時連線。
+
+## STD-S005 工程能力分配
+限制求解與方案比較：L2 技術驗證；尚未整合產品排班流程。能力評估、工程來源與擁有者練習統一於 Portal portfolio.json，由 Office 唯讀呈現；本 Repo 只同步 0.2.1 待審規範，不實作新產品功能。獨立 Debug、模擬面試及人工驗收尚未開始。
