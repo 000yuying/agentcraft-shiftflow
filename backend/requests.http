@@ -1,0 +1,5 @@
+### 程式存活
+GET http://127.0.0.1:8012/health
+
+### 資料庫與 Migration 就緒
+GET http://127.0.0.1:8012/ready

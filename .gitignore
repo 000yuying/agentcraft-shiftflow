@@ -11,3 +11,14 @@ dist/
 
 __pycache__/
 .venv/
+
+# 框架本機建置與執行產物
+.gradle/
+.kotlin/
+build/
+target/
+.pytest_cache/
+*.db
+*.db-*
+/backend/storage/logs/
+/backend/storage/framework/

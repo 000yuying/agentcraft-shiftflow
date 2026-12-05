@@ -18,3 +18,9 @@ Python 3.12.8；FastAPI 0.165.1、OR-Tools 9.15.6755 已於隔離環境安裝，
 
 ## 選型決策
 尚未核准框架。不得把 Laravel Go／Rust 名稱當成已確認的框架；需要可追溯的官方來源、授權、版本、相容性與實作比較後再決定。Rust／Kotlin 工具鏈不足時不宣稱其生態系驗收通過。
+
+## 主要框架指定後接續
+依 FastAPI 官方最小應用模式建立 backend，採 SQLAlchemy 與 Alembic 管理資料結構，不以啟動時 create_all 取代 Migration。
+PostgreSQL 0001 Migration、3 項 HTTP／交易回復／失敗不洩漏資訊測試通過；本機 /health 與 /ready 皆 HTTP 200，原有 OR-Tools 3 項試作保留。
+Dockerfile 已建立，映像建置尚未驗證；本機套件有 telemetry 與 httpx 介面的棄用提醒，功能測試仍通過，後續升級需重新驗證。
+版本、官方來源與初始化限制見 ../adr/framework-initialization.md。

@@ -1,0 +1,5 @@
+flowchart LR
+  User[開發者] --> API[FastAPI 後端骨架]
+  API --> DB[SQLAlchemy 與 PostgreSQL 已驗證]
+  Migration[Alembic Migration] --> DB
+  API -. 尚未整合排班功能 .-> Solver[OR-Tools 求解試作]
