@@ -1,0 +1,11 @@
+{
+  "workers": [
+    {"id": "demo-a", "available": ["mon-am", "mon-pm", "tue-am"], "max_shifts": 2},
+    {"id": "demo-b", "available": ["mon-am", "mon-pm"], "max_shifts": 1}
+  ],
+  "shifts": [
+    {"id": "mon-am", "date": "2026-12-07", "demand": 1},
+    {"id": "mon-pm", "date": "2026-12-07", "demand": 1},
+    {"id": "tue-am", "date": "2026-12-08", "demand": 1}
+  ]
+}

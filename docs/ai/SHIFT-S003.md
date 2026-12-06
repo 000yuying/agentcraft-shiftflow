@@ -12,3 +12,13 @@
 執行、Commit、PR 與人工核准尚未產生者保持空白，不把角色分工當成多位真人審查。
 
 狀態與依賴的規劃來源為 Portal workspace-management/portfolio.json；工程事實以本 Repo Commit、測試與 PR 為準。
+
+## 2026-12-06 真實排班 CLI 與交接
+
+依使用者本輪授權，先交付不依賴 ERP 整合的排班核心流程；原 ERP-S003 正式依賴保留。獨立分支 feat/SHIFT-S003-schedule-cli，不修改原產品工作目錄、不合併或發布。
+
+新增 backend/app/scheduling.py 與 schedule_cli.py，沿用鎖定 OR-Tools 9.15.6755。核心不依賴 HTTP 或資料庫：驗證輸入、人員可用班別、單日最多一班、需求人數及每人班數上限；有限時求解，分開可行、已證明無解及時間內未確定；無解不產生部分安排。CLI 只讀指定 JSON 並輸出 stdout，不覆寫來源或保存產品資料。
+
+實際執行 python -m pytest tests/test_scheduling.py -q：11 項通過。涵蓋真實求解約束、需求不足、單日衝突、容量不足、重複識別、非法日期、布林需求人數、未知班別、負上限、CLI 來源未變及錯誤不洩漏私人路徑。範例 CLI 實際回傳 feasible 並完成三班各一人。第一次在 Repo 根執行命令因工作目錄錯誤未找到 app；改由 README 指定 backend 目錄執行後通過，不把首次失敗算成通過。
+
+未執行：本輪 PostgreSQL／HTTP 回歸、完整產品 UI、桌面手機畫面、人工調班／保存、工時／休息／公平性、法規檢查與效能量測。沒有新增可用網站網址，不以 CLI 結果宣稱完整 MVP。人工驗收及正式發布仍待本人確認。
