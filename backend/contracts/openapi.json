@@ -79,6 +79,67 @@
           }
         }
       }
+    },
+    "/api/schedules/solve": {
+      "post": {
+        "summary": "本機排班求解，不保存伺服器資料",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "workers",
+                  "shifts"
+                ],
+                "properties": {
+                  "workers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "available",
+                        "max_shifts"
+                      ]
+                    }
+                  },
+                  "shifts": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "date",
+                        "demand"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "status 為 feasible、infeasible 或 unknown；只有 feasible 提供 assignments"
+          },
+          "422": {
+            "description": "輸入格式錯誤，不回顯完整輸入"
+          },
+          "403": {
+            "description": "跨來源請求遭拒"
+          },
+          "413": {
+            "description": "輸入超過 128 KiB"
+          }
+        }
+      }
     }
   }
 }

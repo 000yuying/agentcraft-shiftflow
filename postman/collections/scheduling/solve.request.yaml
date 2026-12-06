@@ -1,0 +1,19 @@
+$kind: http-request
+name: 求解單班需求
+method: POST
+url: '{{baseUrl}}/api/schedules/solve'
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"shifts":[{"id":"day","date":"2026-12-07","demand":1}],"workers":[{"id":"worker","max_shifts":1,"available":["day"]}]}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('HTTP 成功', () => pm.response.to.have.status(200));
+      pm.test('真實求解符合人員需求', () => {
+        const value = pm.response.json();
+        pm.expect(value.status).to.eql('feasible');
+        pm.expect(value.assignments[0].worker_ids).to.eql(['worker']);
+      });

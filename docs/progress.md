@@ -30,3 +30,16 @@ Dockerfile 已建立，映像建置尚未驗證；本機套件有 telemetry 與 
 ## SHIFT-S003 獨立排班流程（2026-12-06）
 
 已新增實際 OR-Tools CLI，輸入人員可用班別／班數上限及日期需求，產生可行班表或明確無解／未確定狀態。11 項核心與 CLI 測試通過；範例實際產生三班安排。未接 UI、資料庫、人工調班或法規檢查；既有 ERP-S003 正式整合前置保留。操作與限制見 backend/README.md，不列為完整 MVP。
+
+
+## SHIFT-S003 Vue 排班工作台（2026-12-06）
+
+本輪將既有 OR-Tools 核心接上 Vue 3.5.47 操作頁及同來源 POST /api/schedules/solve；不依賴產品資料庫。先在 frontend 執行 npm ci，再在 backend 的既有 Python 隔離環境執行 `uvicorn app.main:app --host 127.0.0.1 --port 8015`，開啟 http://127.0.0.1:8015/，無須帳號。每行輸入班別識別、日期、需求人數，以及人員識別、班數上限、可用班別；按「產生班表」查看實際求解結果。可行時按「保存此班表」，重新整理後按「載入已保存班表」重新求解。修改需求會清除過期結果；無解或非法輸入不能保存班表。
+
+需求存在此來源瀏覽器 localStorage，不是 PostgreSQL 正式班表。前端 Vue 由鎖定本機 npm 套件提供，無外部 CDN。API 拒絕超過 128 KiB 或跨來源輸入，求解限時沿用兩秒；僅綁定 loopback 使用，不提供公開服務或正式多人權限。
+
+實際驗證：14 項求解核心／HTTP／頁面測試通過（既有 telemetry 與 httpx 棄用提醒仍在）；真實 Chromium 桌面 1440×1000／手機 390×844 各一條操作通過，涵蓋求解、保存重載、修改後清除結果、無解及錯誤提示、無水平溢出。Postman 初始化成功；目前 CLI 無 status 子命令，組織契約／消費者關係未核對。契約見 backend/contracts/openapi.json，可重跑請求見 postman/collections/scheduling。首次 8013 啟動受既有服務占用，改用 8015，不停止其他程序。
+
+尚缺：人工調班驗證、PostgreSQL 正式保存、登入權限、工時／休息／公平性／法規與效能量測；人工驗收、合併及部署未執行。下一步在既有任務補上人工調整及限制重新驗證，再接資料庫保存。
+
+Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；collection run 對本機真實服務執行一個請求、2 個斷言全部通過，結束碼 0。CLI 未登入，沒有雲端工作區結果；未更新 CLI 或要求登入。
