@@ -149,7 +149,7 @@ function architectureReport(string $root, string $configFile): array
     ksort($digests);
     $sourceDigest = hash('sha256', json_encode($digests, JSON_THROW_ON_ERROR).file_get_contents($configPath));
 
-    return ['sourceDigest' => $sourceDigest, 'ruleDigest' => hash_file('sha256', __FILE__), 'schemaVersion' => 1, 'standardVersion' => '0.2.0', 'tool' => 'php-token-boundaries', 'runtime' => PHP_VERSION, 'checkedFiles' => $files, 'modules' => $names, 'dependencies' => $edges, 'status' => $violations ? 'failed' : 'passed', 'violations' => $violations];
+    return ['sourceDigest' => $sourceDigest, 'ruleDigest' => hash_file('sha256', __FILE__), 'schemaVersion' => 1, 'standardVersion' => '0.2.1', 'tool' => 'php-token-boundaries', 'runtime' => PHP_VERSION, 'checkedFiles' => $files, 'modules' => $names, 'dependencies' => $edges, 'status' => $violations ? 'failed' : 'passed', 'violations' => $violations];
 }
 
 try {

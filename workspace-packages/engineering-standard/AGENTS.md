@@ -5,3 +5,5 @@
 此套件不負責維護全域進度；任務交接另同步全域管理的同一任務編號。
 
 架構／業務規則修改先讀 docs/architecture/architecture-principles.md、layering-rules.md、module-boundaries.md 與 docs/coding/coding-principles.md，再讀對應 language-guides；品質與驗收依 docs/quality/quality-gates.md、architecture-testing.md、code-review-checklist.md。優先簡單且足夠的設計，禁止只為展示模式建立空殼抽象。
+
+跨專案管理依 docs/quality/portfolio-management.md；L0 了解任務，L1 讀必要規範，L2 才深入相關程式與證據，不要求每次讀完整工作空間。
