@@ -1,0 +1,100 @@
+# SHIFT-S005：週班表與排班管理介面
+
+目的：將文字輸入工作台改為可示範的週班表產品介面。只修改既有 worktree，不建立分支、不提交、不推送、不下載、不發布。人工驗收尚待執行。
+
+## 範圍與修改檔案
+
+- frontend/index.html、app.js：儀表板、週班表、員工與班別增修刪、需求矩陣、角色導覽、保存還原與錯誤狀態。
+- frontend/tokens.css、app.css、theme.js、login.html：設計權杖、響應式、深淺色偏好與登入頁。
+- frontend/schedule-model.js：純函式示範、驗證、API 轉換、行事曆、摘要與缺額診斷。
+- frontend/tests/schedule-model.test.mjs、tests/index.js、package.json：Node 內建測試；目錄入口相容本機 Node 25。
+- frontend/acceptance/scheduling.mjs：桌機 1440、手機 390 操作，網址及帳密取程序環境。
+- backend/app/main.py、backend/tests/test_scheduling_http.py：四個明確靜態路由與新增 HTTP 測試；未修改既有斷言、求解核心或授權邏輯。
+- docs/design/brand.md、README.md、CHANGELOG.md、docs/progress.md、本文件：操作、對比度及交接。
+
+## 資料結構與責任
+
+工作資料包含 start、workers（name、max、types、days）、types（name、time、color）、demand（日期_班名對應人數）。days 為週一 0 至週日 6。worker id 為唯一姓名，shift id 為 YYYY-MM-DD_班別名稱；包含需求為零的班次，available 依實際星期與班別展開，max_shifts 取輸入上限與班次總數較小值。班別名稱最多 69 字，確保完整識別不超過 80 字。
+
+結果只在 feasible 時轉成員工 × 日期格；42 人次／42 人需求時覆蓋率 100%。無解／逾時不畫部分結果，單班可用人數不足列為「可能原因」，仍需使用者檢查跨班衝突及總容量。尚未求解摘要使用破折號。
+
+保存沿用 POST /api/schedules/save，成功後完整工作資料存 shiftflow-workspace-v2。重新整理或手動載入重新求解；任何工作資料變更同步清除舊結果。所有已登入 POST 使用 CSRF，401 導向登入。檢視者從 latest 的 payload/result 重建班表；原契約沒有班別時段或自訂色彩，檢視者以班別名稱順序重建色彩，時段顯示未提供。歷史非自我描述識別不保證可重建所有行事曆欄位。
+
+## 實際驗證
+
+Python 使用派工者指定的既有隔離環境，未安裝套件。
+
+- 以 Node 將 demoWorkspace 經 toPayload 寫入暫存 JSON，backend 內 Python 呼叫 app.scheduling.solve_schedule：feasible，42 人次。
+- `cd frontend && npm test`：最終 4 通過。初次 Node 25 無法直接執行 tests/ 目錄，新增 index.js 入口後以同一命令通過，未改變指定 script。
+- `cd backend && python -m pytest -q`：首次未設定 DATABASE_URL，31 通過、2 個 test_initialization 失敗。
+- `cd backend && DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5440/postgres python -m pytest -q --tb=line`：32 通過、1 失敗。唯一失敗為既有 PostgreSQL migration/transaction，TCP 連線回報 Operation not permitted；telemetry/httpx 棄用提醒保留。
+- `node --check`：app.js、schedule-model.js、theme.js、tests/index.js、tests/schedule-model.test.mjs、acceptance/scheduling.mjs 全部通過。登入頁內嵌模組另抽取語法檢查。
+- 使用既有 @vue/compiler-dom 編譯完整 #app 樣板：通過。初次擷取漏掉開頭根標籤而發生 Invalid end tag，修正擷取範圍後通過。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：通過，只代表規範一致。
+- `git diff --check`：通過。
+- WCAG 亮度公式以本機 Python 實算；所有列出的正文與班別組合達 4.5:1，數值見品牌文件。
+
+## 限制與交接
+
+Playwright 腳本已改寫，未執行真實瀏覽器桌機／手機、水平溢出、pageerror 或 axe 驗收，不以樣板編譯宣稱瀏覽器通過。沒有拖曳調班、人工調班驗證、正式 PostgreSQL 保存、工時／休息／勞動法規、公平性或多租戶隔離。需在允許資料庫連線環境重跑完整 pytest，再由派工者以環境提供測試帳密執行驗收腳本。
+
+Portal workspace-management 全域進度未修改：本次授權僅限此 worktree，請派工者同步本紀錄索引。未產生 Commit、PR、部署與人工核准結果。
+
+## 第二輪修正（2026-12-07）
+
+延續同一 worktree 的未提交改版，保留原有測試及後端修改；本輪未修改 scheduling.py、auth_http.py 或 API 契約，未下載套件、建立帳密、提交、推送、合併或發布。
+
+### 修改內容
+
+- 七個前端主要檔案恢復正常分行與 2 空格縮排，具名函式前加入繁體中文用途註解。使用本機另一專案既有 Prettier 排版，沒有安裝或下載工具。
+- 移除側欄與頂列標語；空狀態改為「尚未產生本週班表」。頂列依序放搜尋、外觀圖示、產生與保存；搜尋同步篩選週班表及員工名冊。
+- 資料載入移至儀表板「資料來源」、週班表空狀態及需求頁的示範按鈕；保存成功文案維持不變。成功與錯誤改成緊湊提示條，錯誤不自動消失。
+- 週班表使用緊湊列與小標籤；休班僅保留螢幕閱讀器文字；增加本週已排／上限與「已滿」，底列保留已排／需求及「未滿」提示。手機姓名欄固定，日期欄縮小，表格卡片內捲動。
+- 儀表板改為四張摘要、每日各班人力、依班數排序的員工工作量長條及未排滿說明，提供完整週班表連結，不再重複整張班表。
+- 登入卡片置中、主色全寬登入按鈕、緊貼輸入框的標籤及卡片外右上角外觀圖示，保留原登入流程。
+- 平板保留 144px 側欄；手機抽屜提供遮罩、Esc、導覽後關閉、焦點移入／還原與 Tab 焦點循環。需求輸入於平板／手機縮至 60px。
+- 新增每日人力與工作量純函式測試；驗收腳本改從儀表板載入示範，擴充平板、搜尋、儀表板差異與手機抽屜焦點檢查。
+
+### 實際驗證與限制
+
+- `cd frontend && npm test`：5 項通過（保留原 4 項，新增 1 項包含多個統計斷言）。
+- `node --check`：前端所有 JS、模型測試、驗收腳本與抽出的登入頁內嵌模組均通過。
+- Vue compiler-dom 編譯 #app 樣板：通過；輸出既有非瀏覽器 decodeEntities 提醒。
+- 使用指定隔離環境與 DATABASE_URL 執行 `python -m pytest -q`：32 通過、1 失敗；唯一失敗為既有 `test_postgresql_migration_and_transaction`，連線至本機 5440 回報 Operation not permitted。telemetry/httpx 的 2 個棄用提醒保留。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：通過，僅代表規範一致。
+- `git diff --check`：通過。程式檢查 app.css 無直接色碼，亦無媒體查詢以外的 px；新增尺寸與遮罩均集中於 tokens.css。
+- 沿用既有文字／背景色彩組合；遮罩只覆蓋背景，沒有新增文字對比組合。
+- 派工者回報上一輪真實 Chromium 桌機／手機驗收通過；該證據屬上一輪。本輪未執行真實 Chromium、axe 或截圖比對，不將更新腳本或樣板編譯視為瀏覽器通過。需派工者以環境帳密重跑更新後的驗收腳本。
+- Portal workspace-management 位於本次可寫範圍之外，未更新；請派工者同步本段交接索引。原有正式保存、工時／法規與人工調班等限制仍適用。
+
+
+## 第三輪修正（2026-12-07）
+
+延續同一 worktree，保留既有未提交內容；僅修改前端版面、驗收斷言及交接文件。未修改求解規則、API 契約或 auth_http.py，未下載、寫入密碼、提交或推送。
+
+### 修改內容
+
+- `.table-scroll` 加入相對定位，將空白格的絕對定位輔助文字限制在捲動容器；`.sr-only` 補上 token 化的 -1px margin 與零邊框，保留 overflow hidden、clip-path 與不換行。
+- 驗收腳本在產生後週班表顯示 12 列時、切到儀表板並顯示工作量時，分別斷言整頁 scrollWidth 不超過 innerWidth；1440、768、390 三種寬度均會執行。
+- 本週狀態標籤與欄位文字不換行；手機本週欄調整為 104px，姓名欄為 88px、表格最小寬為 528px，維持表格容器內捲動並容納「已排／需求」。
+- sticky 底列第一格使用深淺色共用的 surface 背景 token，文字不換行，避免與下一格重疊。
+- 帳號維持單行、超出省略，加入 title 顯示完整帳號。
+- 平板頂列與動作維持同列，減少兩側留白；搜尋框以既有 160px token 為基準可縮小，按鈕不換行。
+
+### 實際驗證與限制
+
+- `cd frontend && npm test`：5 項通過，0 失敗。
+- `node --check`：前端 6 個 JS／MJS 檔案（含測試、驗收腳本）及抽出的登入頁內嵌模組全部通過。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：通過，僅代表規範一致。
+- `git diff --check`：通過。
+- 本輪未執行真實 Chromium、截圖或 axe；派工者提供的溢出數值為修正前證據，更新後仍需重跑瀏覽器驗收，不以 Node 測試取代版面驗收。
+- Portal workspace-management 超出可寫範圍，留待派工者同步本段索引；未合併或發布。
+
+## 派工者技術驗收（2026-12-07）
+
+- 預覽：獨立 worktree 的 backend 目錄啟動 `python -m uvicorn app.main:app --host 127.0.0.1 --port 8017`，帳號資料存本 worktree 受 Git 忽略的 `backend/local-data/`；以 `--seed-demo` 建立 manager／viewer 測試帳號，密碼由程序環境提供，未寫入 Repo。
+- `frontend/acceptance/scheduling.mjs`（真實 Chromium，桌機 1440／平板／手機 390，對 8017）：通過。涵蓋登入、載入示範資料、產生班表、12 列週班表、保存、重新整理還原、改為不可行後顯示缺額診斷且保存停用、週班表與儀表板無整頁水平捲動、無 pageerror。
+- 第二輪後實測發現：週班表頁在 390／768px 整頁寬度變為 455／992px（空白格 `.sr-only` 絕對定位跑出捲動容器）；第三輪修正後五個頁面在 390／768px 皆為 0 溢出。
+- 檢視者登入：週班表 12 列可見，無「產生班表」「載入示範資料」按鈕；第一個 Tab 焦點為「跳到主要內容」。
+- 截圖（390／768／1280 淺色與深色，含各頁及登入頁）存於 Repo 外本機路徑，不提交。
+- axe-core：本機無安裝，未執行；完整鍵盤操作與人工驗收待本人執行。

@@ -16,3 +16,12 @@ def test_rejects_malformed_cross_origin_and_oversize():
 def test_ui_and_local_vue_available():
     for path in ['/', '/app.js', '/vue.js']:
         assert client.get(path).status_code == 200
+
+
+def test_new_frontend_assets_available():
+    for path, media_type in [('/tokens.css', 'text/css'), ('/app.css', 'text/css'),
+                             ('/schedule-model.js', 'text/javascript'), ('/theme.js', 'text/javascript')]:
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers['content-type'].startswith(media_type)
+    assert client.get('/node_modules/vue/package.json').status_code == 404

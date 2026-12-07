@@ -86,3 +86,20 @@ def latest_schedule():
     with database() as db:
         row = db.execute('SELECT payload, result FROM schedules WHERE id=1').fetchone()
         return {"payload": json.loads(row['payload']), "result": json.loads(row['result'])} if row else {"payload": None, "result": None}
+
+
+@app.get("/tokens.css", include_in_schema=False)
+def design_tokens():
+    return FileResponse(FRONTEND / "tokens.css", media_type="text/css")
+
+@app.get("/app.css", include_in_schema=False)
+def application_styles():
+    return FileResponse(FRONTEND / "app.css", media_type="text/css")
+
+@app.get("/schedule-model.js", include_in_schema=False)
+def schedule_model():
+    return FileResponse(FRONTEND / "schedule-model.js", media_type="text/javascript")
+
+@app.get("/theme.js", include_in_schema=False)
+def theme_script():
+    return FileResponse(FRONTEND / "theme.js", media_type="text/javascript")

@@ -1,3 +1,86 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShiftFlow 登入</title><style>body{font:18px/1.7 system-ui;background:#f3f6f9;color:#203447}main{max-width:420px;margin:10vh auto;padding:24px;background:white}label{display:block}input,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-bottom:16px}[role=alert]{color:#9b2924}</style><main><h1>ShiftFlow 登入</h1><form><label for="username">帳號</label><input id="username" autocomplete="username" required maxlength="254"><label for="password">密碼</label><input id="password" type="password" autocomplete="current-password" required maxlength="1024"><button>登入</button><p role="alert"></p></form></main><script type="module">
-const form=document.querySelector('form');form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('button');button.disabled=true;try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.querySelector('#username').value,password:document.querySelector('#password').value})});if(response.ok){location.replace('/');return;}document.querySelector('[role=alert]').textContent=(await response.json()).error;}catch{document.querySelector('[role=alert]').textContent='連線失敗，請稍後重試。';}finally{document.querySelector('#password').value='';button.disabled=false;}});
-</script></html>
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ShiftFlow 登入</title>
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body class="login-page">
+    <a class="skip" href="#login-main">跳到主要內容</a>
+    <button
+      type="button"
+      id="theme"
+      class="login-theme"
+      aria-label="切換深色模式"
+    >
+      ◐
+    </button>
+    <main class="login" id="login-main">
+      <p class="brand">ShiftFlow</p>
+      <h1>登入排班系統</h1>
+      <form>
+        <label for="username">
+          帳號
+          <input
+            id="username"
+            autocomplete="username"
+            required
+            maxlength="254"
+          />
+        </label>
+        <label for="password">
+          密碼
+          <input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="1024"
+          />
+        </label>
+        <button class="primary">登入</button>
+        <p role="alert"></p>
+      </form>
+    </main>
+    <script type="module">
+      import { toggleTheme } from "/theme.js";
+      document.querySelector("#theme").addEventListener("click", toggleTheme);
+      const form = document.querySelector("form");
+      // 送出登入資料，完成後清空密碼欄位。
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = form.querySelector("button");
+        button.disabled = true;
+        button.textContent = "登入中…";
+        button.setAttribute("aria-busy", "true");
+        try {
+          const response = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: document.querySelector("#username").value,
+              password: document.querySelector("#password").value,
+            }),
+          });
+          if (response.ok) {
+            location.replace("/");
+            return;
+          }
+          document.querySelector("[role=alert]").textContent = (
+            await response.json()
+          ).error;
+        } catch {
+          document.querySelector("[role=alert]").textContent =
+            "連線失敗，請稍後重試。";
+        } finally {
+          document.querySelector("#password").value = "";
+          button.disabled = false;
+          button.textContent = "登入";
+          button.removeAttribute("aria-busy");
+        }
+      });
+    </script>
+  </body>
+</html>

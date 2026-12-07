@@ -1,1 +1,12 @@
-{"name":"shiftflow-local-ui","private":true,"version":"0.1.0","type":"module","dependencies":{"vue":"3.5.47"}}
+{
+  "name": "shiftflow-local-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "vue": "3.5.47"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

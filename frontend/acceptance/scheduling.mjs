@@ -1,18 +1,104 @@
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-import assert from 'node:assert/strict';
-const browser=await chromium.launch({headless:true});
-try{for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
- const context=await browser.newContext({viewport});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8015/');
- await page.getByLabel('帳號',{exact:true}).fill(process.env.SHIFTFLOW_TEST_USERNAME);
- await page.getByLabel('密碼',{exact:true}).fill(process.env.SHIFTFLOW_TEST_PASSWORD);
- await page.getByRole('button',{name:'登入',exact:true}).click();
- await page.waitForURL('http://127.0.0.1:8015/');
- await page.getByRole('button',{name:'產生班表',exact:true}).click();await page.locator('tbody tr').first().waitFor();assert.equal(await page.locator('tbody tr').count(),2);
- await page.getByRole('button',{name:'保存排班需求'}).click();await page.getByRole('status').waitFor();
- await page.reload();await page.getByRole('button',{name:'載入已保存需求'}).click();await page.locator('tbody tr').first().waitFor();assert.equal(await page.locator('tbody tr').count(),2);
- await page.getByLabel('人員與可用班別').fill('worker-a,0,day-1 day-2');assert.equal(await page.locator('tbody tr').count(),0);
- await page.getByRole('button',{name:'產生班表',exact:true}).click();await page.getByText('未產生可保存的班表').waitFor();assert.equal(await page.getByRole('button',{name:'保存排班需求'}).isDisabled(),true);
- await page.getByLabel('班別需求').fill('bad-date,not-a-date,1');await page.getByRole('button',{name:'產生班表',exact:true}).click();await page.getByRole('alert').waitFor();
- assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.deepEqual(errors,[]);await context.close();
-}console.log('2 desktop/mobile scheduling journeys passed: solve, save/reload, infeasible, invalid, no overflow.');}finally{await browser.close();}
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE || "playwright"
+);
+import assert from "node:assert/strict";
+const base = process.env.SHIFTFLOW_BASE_URL || "http://127.0.0.1:8015";
+const browser = await chromium.launch({ headless: true });
+try {
+  for (const viewport of [
+    { width: 1440, height: 1000 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1000 },
+  ]) {
+    const context = await browser.newContext({ viewport }),
+      page = await context.newPage(),
+      errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base);
+    await page
+      .getByLabel("帳號", { exact: true })
+      .fill(process.env.SHIFTFLOW_TEST_USERNAME);
+    await page
+      .getByLabel("密碼", { exact: true })
+      .fill(process.env.SHIFTFLOW_TEST_PASSWORD);
+    await page.getByRole("button", { name: "登入", exact: true }).click();
+    await page.waitForURL(base + "/");
+    await page.goto(base + "/#dashboard");
+    await page
+      .getByRole("button", { name: "載入示範資料", exact: true })
+      .click();
+    await page.getByRole("button", { name: "產生班表", exact: true }).click();
+    await page.goto(base + "/#schedule");
+    await page.locator(".calendar tbody tr").first().waitFor();
+    assert.equal(await page.locator(".calendar tbody tr").count(), 12);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `${viewport.width}px：週班表 不應有整頁水平溢出`,
+    );
+    assert.ok((await page.locator(".calendar .shift").count()) > 0);
+    const name = await page.locator(".calendar tbody th").first().textContent();
+    await page.getByLabel("搜尋員工", { exact: true }).fill(name.trim());
+    assert.equal(await page.locator(".calendar tbody tr").count(), 1);
+    await page.getByLabel("搜尋員工", { exact: true }).fill("");
+    await page.goto(base + "/#dashboard");
+    await page
+      .getByRole("heading", { name: "每日人力", exact: true })
+      .waitFor();
+    assert.equal(await page.locator(".calendar").count(), 0);
+    assert.equal(await page.locator(".workloads li").count(), 12);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `${viewport.width}px：儀表板 不應有整頁水平溢出`,
+    );
+    await page.getByRole("link", { name: "查看完整週班表" }).click();
+    if (viewport.width < 640) {
+      await page.getByRole("button", { name: "切換導覽選單" }).click();
+      assert.equal(
+        await page.evaluate(() =>
+          document.querySelector("aside").contains(document.activeElement),
+        ),
+        true,
+      );
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("aside.open").count(), 0);
+    } else {
+      assert.equal(await page.locator("aside").isVisible(), true);
+    }
+    await page.getByRole("button", { name: "保存班表", exact: true }).click();
+    await page.getByText("班表與工作資料已保存。", { exact: true }).waitFor();
+    await page.reload();
+    await page.locator(".calendar tbody tr").first().waitFor();
+    assert.equal(await page.locator(".calendar tbody tr").count(), 12);
+    await page.goto(base + "/#demand");
+    await page
+      .getByLabel("2026-12-07 早班 需求人數", { exact: true })
+      .fill("13");
+    await page.getByRole("button", { name: "產生班表", exact: true }).click();
+    await page.getByRole("alert").waitFor();
+    await page.goto(base + "/#schedule");
+    await page.getByText("可能原因", { exact: true }).waitFor();
+    await page.getByText(/需求 13 人，可用 12 人，缺 1 人/).waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "保存班表", exact: true })
+        .isDisabled(),
+      true,
+    );
+    assert.equal(await page.locator(".calendar").count(), 0);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  console.log("桌機、平板與手機排班流程通過。");
+} finally {
+  await browser.close();
+}
