@@ -127,18 +127,232 @@
         },
         "responses": {
           "200": {
-            "description": "status 為 feasible、infeasible 或 unknown；只有 feasible 提供 assignments"
+            "description": "成功"
           },
-          "422": {
-            "description": "輸入格式錯誤，不回顯完整輸入"
+          "401": {
+            "description": "請先登入或帳密錯誤"
           },
           "403": {
-            "description": "跨來源請求遭拒"
+            "description": "角色、來源或 CSRF 不符"
           },
           "413": {
-            "description": "輸入超過 128 KiB"
+            "description": "輸入過長"
+          },
+          "422": {
+            "description": "非法需求"
+          },
+          "429": {
+            "description": "登入限流"
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤"
+          },
+          "403": {
+            "description": "角色、來源或 CSRF 不符"
+          },
+          "413": {
+            "description": "輸入過長"
+          },
+          "422": {
+            "description": "非法需求"
+          },
+          "429": {
+            "description": "登入限流"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
           }
         }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤"
+          },
+          "403": {
+            "description": "角色、來源或 CSRF 不符"
+          },
+          "413": {
+            "description": "輸入過長"
+          },
+          "422": {
+            "description": "非法需求"
+          },
+          "429": {
+            "description": "登入限流"
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤"
+          },
+          "403": {
+            "description": "角色、來源或 CSRF 不符"
+          },
+          "413": {
+            "description": "輸入過長"
+          },
+          "422": {
+            "description": "非法需求"
+          },
+          "429": {
+            "description": "登入限流"
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/schedules/save": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤"
+          },
+          "403": {
+            "description": "角色、來源或 CSRF 不符"
+          },
+          "413": {
+            "description": "輸入過長"
+          },
+          "422": {
+            "description": "非法需求"
+          },
+          "429": {
+            "description": "登入限流"
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/schedules/latest": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤"
+          },
+          "403": {
+            "description": "角色、來源或 CSRF 不符"
+          },
+          "413": {
+            "description": "輸入過長"
+          },
+          "422": {
+            "description": "非法需求"
+          },
+          "429": {
+            "description": "登入限流"
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "localSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "shiftflow_session"
       }
     }
   }

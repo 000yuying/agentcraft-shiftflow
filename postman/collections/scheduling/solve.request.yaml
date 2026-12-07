@@ -4,6 +4,8 @@ method: POST
 url: '{{baseUrl}}/api/schedules/solve'
 headers:
   Content-Type: application/json
+  X-CSRF-Token: '{{csrfToken}}'
+  Cookie: 'shiftflow_session={{sessionToken}}'
 body:
   type: json
   content: '{"shifts":[{"id":"day","date":"2026-12-07","demand":1}],"workers":[{"id":"worker","max_shifts":1,"available":["day"]}]}'

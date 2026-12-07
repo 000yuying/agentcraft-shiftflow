@@ -1,0 +1,17 @@
+import pytest
+from app import auth
+
+@pytest.fixture(autouse=True)
+def isolated_auth(tmp_path, monkeypatch, request):
+    monkeypatch.setenv('SHIFTFLOW_AUTH_DB', str(tmp_path / 'auth.sqlite3'))
+    if request.module.__name__.endswith('test_scheduling_http'):
+        auth.create_user('regression', 'manager', 'regression-test-password')
+        token, _ = auth.login('regression', 'regression-test-password', 'regression')
+        client = request.module.client
+        client.cookies.set(auth.COOKIE, token)
+        client.headers['X-CSRF-Token'] = auth.session(token)['csrf']
+        yield
+        client.cookies.clear()
+        client.headers.pop('X-CSRF-Token', None)
+    else:
+        yield

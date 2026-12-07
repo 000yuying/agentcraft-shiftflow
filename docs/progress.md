@@ -43,3 +43,9 @@ Dockerfile 已建立，映像建置尚未驗證；本機套件有 telemetry 與 
 尚缺：人工調班驗證、PostgreSQL 正式保存、登入權限、工時／休息／公平性／法規與效能量測；人工驗收、合併及部署未執行。下一步在既有任務補上人工調整及限制重新驗證，再接資料庫保存。
 
 Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；collection run 對本機真實服務執行一個請求、2 個斷言全部通過，結束碼 0。CLI 未登入，沒有雲端工作區結果；未更新 CLI 或要求登入。
+
+## SHIFT-S004 本機帳號登入（2026-12-07）
+
+已加入 SQLite 持久帳號 CLI、scrypt、登入／登出、八小時 HttpOnly 工作階段、CSRF 與登入失敗限流；排班 API／首頁要求登入，管理者可求解保存，檢視者唯讀最近保存結果。README 提供自行建立帳密與 8015 人工驗收方式。無預設帳密、無新套件、未提交。
+
+新增 13 案例通過；完整 backend pytest 實際為 29 通過、1 失敗（既有 PostgreSQL 連線遭沙箱禁止）。舊 spike 3 通過，規範一致性與語法檢查通過；前端沒有 build script，Docker socket 遭禁止，額外權限請求未能送出。瀏覽器／人工驗收、Docker 建置與完整測試全綠尚待派工者重跑。Portal 更新因僅限本 worktree 留待派工者同步。完整命令及限制見 [SHIFT-S004](ai/SHIFT-S004.md)。

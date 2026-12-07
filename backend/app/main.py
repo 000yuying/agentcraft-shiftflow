@@ -26,6 +26,9 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 from .scheduling import solve_schedule
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+from .auth_http import install
+from .auth import database
+install(app, FRONTEND)
 
 @app.get("/", include_in_schema=False)
 def scheduling_page():
@@ -55,3 +58,31 @@ async def solve(request: Request):
         return await run_in_threadpool(solve_schedule, payload)
     except (ValueError, UnicodeDecodeError):
         return JSONResponse(status_code=422, content={"error": "排班需求格式或限制不正確，請檢查人員、班別及日期。"})
+
+
+@app.post("/api/schedules/save")
+async def save_schedule(request: Request):
+    import json
+    chunks = bytearray()
+    async for chunk in request.stream():
+        chunks.extend(chunk)
+        if len(chunks) > 128 * 1024:
+            return JSONResponse(status_code=413, content={"error": "輸入超過 128 KiB"})
+    try:
+        payload = json.loads(chunks)
+        result = await run_in_threadpool(solve_schedule, payload)
+        if result['status'] != 'feasible':
+            raise ValueError()
+        with database() as db:
+            db.execute('INSERT OR REPLACE INTO schedules VALUES (1,?,?)', (json.dumps(payload), json.dumps(result)))
+        return {"status": "ok"}
+    except (ValueError, UnicodeDecodeError):
+        return JSONResponse(status_code=422, content={"error": "僅能保存有效且可行的需求。"})
+
+
+@app.get("/api/schedules/latest")
+def latest_schedule():
+    import json
+    with database() as db:
+        row = db.execute('SELECT payload, result FROM schedules WHERE id=1').fetchone()
+        return {"payload": json.loads(row['payload']), "result": json.loads(row['result'])} if row else {"payload": None, "result": None}

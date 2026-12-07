@@ -1,0 +1,86 @@
+"""本機帳號與工作階段；只依賴標準函式庫。"""
+import hashlib
+import hmac
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+import time
+from contextlib import contextmanager
+
+COOKIE = 'shiftflow_session'
+SESSION_SECONDS = 8 * 60 * 60
+
+
+@contextmanager
+def database():
+    path = Path(os.environ.get('SHIFTFLOW_AUTH_DB', Path(__file__).resolve().parents[1] / 'local-data/auth.sqlite3'))
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=10)
+    os.chmod(path, 0o600)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.executescript('''
+        CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, role TEXT NOT NULL, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, csrf TEXT NOT NULL, expires REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, failures INTEGER NOT NULL, until REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, result TEXT NOT NULL);
+        ''')
+        yield connection
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def password_hash(password, salt):
+    return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1).hex()
+
+
+def create_user(username, role, password):
+    username = username.strip().casefold()
+    if not username or len(username) > 254 or role not in ('manager', 'viewer'):
+        raise ValueError('帳號或角色不正確。')
+    if len(password) < 12 or len(password) > 1024:
+        raise ValueError('密碼須為 12 至 1024 字元。')
+    salt = secrets.token_hex(16)
+    hashed = password_hash(password, salt)
+    try:
+        with database() as db:
+            db.execute('INSERT INTO users VALUES (?, ?, ?, ?)', (username, role, salt, hashed))
+    except sqlite3.IntegrityError:
+        raise ValueError('帳號已存在。') from None
+
+
+def login(username, password, ip):
+    username = username.strip().casefold()
+    keys = ('user:' + digest(username), 'ip:' + digest(ip))
+    now = time.time()
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        for key in keys:
+            row = db.execute('SELECT * FROM attempts WHERE key=?', (key,)).fetchone()
+            if row and row['failures'] >= 5 and row['until'] > now:
+                return None, 429
+        user = db.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
+        salt = user['salt'] if user else '00' * 16
+        hashed = password_hash(password, salt)
+        if not user or not hmac.compare_digest(hashed, user['password_hash']):
+            for key in keys:
+                db.execute('''INSERT INTO attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET
+                failures=CASE WHEN until < ? THEN 1 ELSE failures+1 END, until=excluded.until''', (key, now + 60, now))
+            return None, 401
+        db.execute('DELETE FROM attempts WHERE key=?', (keys[0],))
+        token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        db.execute('DELETE FROM sessions WHERE expires <= ?', (now,))
+        db.execute('INSERT INTO sessions VALUES (?,?,?,?)', (digest(token), username, csrf, now + SESSION_SECONDS))
+        return token, 200
+
+
+def session(token):
+    with database() as db:
+        return db.execute('''SELECT users.username, users.role, sessions.csrf FROM sessions
+        JOIN users USING(username) WHERE token_hash=? AND expires>?''', (digest(token), time.time())).fetchone()
