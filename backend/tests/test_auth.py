@@ -10,6 +10,25 @@ PASSWORD = 'synthetic-test-password'
 def cli(password=PASSWORD, confirmation=PASSWORD):
     return subprocess.run([sys.executable, '-m', 'app.account_cli', '--password-stdin'], input=f'synthetic\nmanager\n{password}\n{confirmation}\n', text=True, capture_output=True)
 
+def seed(env_password=PASSWORD):
+    import os
+    env = {**os.environ, 'SHIFTFLOW_DEMO_PASSWORD': env_password}
+    return subprocess.run([sys.executable, '-m', 'app.account_cli', '--seed-demo'], env=env, text=True, capture_output=True)
+
+def test_seed_demo_idempotent():
+    first, second = seed(), seed()
+    assert first.returncode == 0 and second.returncode == 0
+    assert second.stdout.count('略過') == 2
+    with auth.database() as db:
+        rows = db.execute('SELECT username, role FROM users ORDER BY role').fetchall()
+    assert [tuple(r) for r in rows] == [('manager@test.com', 'manager'), ('viewer@test.com', 'viewer')]
+    assert auth.login('viewer@test.com', PASSWORD, '127.0.0.1')[1] == 200
+
+def test_seed_demo_rejects_short_password():
+    result = seed('short')
+    assert result.returncode == 1
+    assert '12' in result.stderr
+
 def signed(role='manager'):
     auth.create_user(role, role, PASSWORD)
     client = TestClient(app)

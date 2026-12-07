@@ -36,3 +36,9 @@ HTTP loopback Cookie 不加 Secure（HTTPS 自動加入），HttpOnly／SameSite
 既有 frontend/acceptance/scheduling.mjs 保留原斷言，新增登入前置，以 SHIFTFLOW_TEST_USERNAME／SHIFTFLOW_TEST_PASSWORD 程序環境提供自行建立的合成測試管理者。真實 Chromium 桌面／手機流程本輪未執行。
 派工者需在允許本機連線且有本專案 PostgreSQL Migration 的環境重跑完整 pytest；允許 Docker 且既有依賴可取得時重跑 backend Dockerfile 建置。本輪不宣稱完整測試／建置全部通過。
 Portal 全域進度未修改：使用者明確限制僅本 worktree；請派工者將本紀錄索引同步至 workspace-management。人工核准、正式發布及合併未執行。
+
+## 續作：示範帳號 seed（2026-12-07）
+
+- 新增 `python -m app.account_cli --seed-demo`：建立 `manager@test.com`（manager）與 `viewer@test.com`（viewer），已存在則略過。密碼取自程序環境 `SHIFTFLOW_DEMO_PASSWORD`，未設定時互動輸入兩次；程式、測試與文件都不含真實密碼。
+- 新增測試：重複執行不重建且可登入、短密碼拒絕。`backend` 目錄執行 `pytest -q tests/test_auth.py`：15 通過。
+- 本機實測：以本人指定的測試密碼對 `backend/local-data/auth.sqlite3`（Git 忽略）執行 seed，首次建立、再次執行略過，皆符合預期。
