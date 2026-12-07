@@ -53,8 +53,10 @@ def install(app, frontend):
         except (ValueError, KeyError, TypeError):
             return JSONResponse({'error': '帳號或密碼不正確。'}, status_code=401)
         token, status = await run_in_threadpool(auth.login, username, password, request.client.host)
+        if status == 429:
+            return JSONResponse({'error': f'嘗試次數過多，請 {token} 秒後再試。'}, status_code=429, headers={'Retry-After': str(token)})
         if status != 200:
-            return JSONResponse({'error': '嘗試次數過多，請稍後再試。' if status == 429 else '帳號或密碼不正確。'}, status_code=status)
+            return JSONResponse({'error': '帳號或密碼不正確。'}, status_code=status)
         # 重新登入時撤銷原本工作階段。
         with auth.database() as db:
             db.execute('DELETE FROM sessions WHERE token_hash=?', (auth.digest(request.cookies.get(auth.COOKIE, '')),))

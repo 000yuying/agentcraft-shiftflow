@@ -98,3 +98,79 @@ Portal workspace-management 全域進度未修改：本次授權僅限此 worktr
 - 檢視者登入：週班表 12 列可見，無「產生班表」「載入示範資料」按鈕；第一個 Tab 焦點為「跳到主要內容」。
 - 截圖（390／768／1280 淺色與深色，含各頁及登入頁）存於 Repo 外本機路徑，不提交。
 - axe-core：本機無安裝，未執行；完整鍵盤操作與人工驗收待本人執行。
+
+
+## 登入鎖定與離線 API 文件追加修正（2026-12-07）
+
+延續 `feat/SHIFT-S005-ui-redesign`，修改起點為 `82e548d`，工作目錄起初乾淨。保留全部已提交內容，未執行 git add／commit／push、安裝、下載或常駐伺服器。
+
+### 行為與契約
+
+- 鎖定鍵改為正規化帳號與 IP 的組合；同組合 60 秒內五次失敗後拒絕重試。同 IP 另保留每分鐘 20 次失敗上限，A 帳號五次失敗不會鎖住 B 帳號。沿用五次門檻，未改成三次。
+- 兩種計數均採第一次失敗起算的 60 秒固定視窗；後續失敗與鎖定中重試不延長期限。成功清除該組合計數；IP 計數仍保留。新鍵前綴避免繼承舊跨帳號鎖定，部署切換時舊限流紀錄不再生效。
+- 429 回傳「嘗試次數過多，請 N 秒後再試。」與 Retry-After，秒數向上取整；同時命中兩種限制時採較長等待時間。
+- 登入頁使用 danger 背景、邊框及圖示；每次送出立即清空並隱藏舊訊息。非 JSON 或缺少有效 error 文字時使用通用提示。表單明訂 POST 與 action；無 JavaScript 時後端仍只接受 JSON，會回 415，不會以 GET 將輸入帶入網址。
+- Swagger UI 5.36.0 從預備資產複製 CSS、bundle、favicon、LICENSE、NOTICE，未複製 map 或不需要的 standalone preset。非 production 提供 /docs、/openapi.json 及 /docs/assets；SHIFTFLOW_ENV=production 啟動時不註冊這些路由，回 404，/redoc 一律停用。停用外部 validator，文件頁無 CDN。
+- OpenAPI 3.1 規格使用相對 servers `/`，補上登入 415、429 的 Retry-After、JSON schema 與認證宣告，補齊既有排班請求與回應結構。從 FastAPI 實際路由雙向核對；僅明確排除網頁、前端資產、/docs 與規格文件本身，靜態 Mount 及自動 HEAD／OPTIONS 不列入 JSON API 比對。規格文件路由屬文件服務，不是產品 API。
+- 從本機共用規範 Git 歷史 `6623b87` 同步完整 0.3.0 快照（目前提供的規範工作目錄已是 0.4.0，未直接套用），同步引用文件／校驗器，lock 宣告 api.openapi 指向 backend/contracts/openapi.json。
+- 測試有效密碼改為程序內隨機產生，不保存明文密碼或輸出帳密。
+
+### 實際執行與結果
+
+使用本機既有 ShiftFlow Python 3.12 隔離環境；以下 python 指該環境，未安裝套件。
+
+- 首次從 Repo 根目錄執行 `python -m pytest -q --tb=line`：收集失敗，因 app 不在模組搜尋路徑。改從 backend 執行。
+- `cd backend && DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5440/postgres python -m pytest -q --tb=line`：最終 37 通過、1 失敗。唯一失敗為既有 test_postgresql_migration_and_transaction，沙箱連線至本機 5440 回報 Operation not permitted。telemetry／httpx 兩項既有棄用提醒保留。
+- 通過案例涵蓋同 IP 跨帳號成功登入、帳號正規化、固定期限不延長、45 秒與 1 秒向上取整、精確到期重試、IP 二十次失敗上限、不同 IP 隔離、雙向路由契約、開發環境文件及本地資產可讀、production 文件／資產回 404。
+- `cd frontend && npm test`：7 項全數通過。新增案例執行實際內嵌登入腳本，檢查送出即清空舊訊息、停用按鈕、429 秒數、非 JSON／缺少 error 的通用提示與清空密碼欄；另核對表單 POST/action、提示圖示與背景邊框。
+- `node --check frontend/tests/login.test.mjs`：通過；登入腳本亦由上述 VM 實際解析執行。
+- `node --test workspace-packages/engineering-standard/tests/consumer.test.mjs`：11 項全數通過，涵蓋 API 宣告、規格基本格式及越界防護。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：0.3.0 一致性及格式檢查通過；不等於產品架構全部驗收。
+- `postman status`：本機舊版 CLI 無此子命令，結束碼 1。遵守無網路限制，未執行需連線的 init／組織契約查詢或雲端發布；本輪以 Repo 契約及 TestClient 為重跑證據。
+- `git diff --check`：通過。人工檢閱本輪程式差異與密碼使用點；有效測試密碼由程序隨機產生。未使用專用 secret 掃描工具，不宣稱零洩漏保證。
+
+### 未完成與交接
+
+- 在允許本機 PostgreSQL 連線的環境重跑唯一受阻測試；本輪不宣稱完整後端全綠。
+- 真實 Chromium、深淺色提示框視覺、Swagger Try it out 與人工驗收尚未重跑；Node 腳本與 TestClient 不替代瀏覽器畫面驗收。
+- Portal workspace-management 超出沙箱可寫範圍，未修改；請派工者依本段同步全域進度。未建立 Commit、PR、合併、發布或人工核准紀錄。
+
+### 本輪修改檔案清單
+
+- `.github/pull_request_template.md`
+- `README.md`
+- `backend/app/auth.py`
+- `backend/app/auth_http.py`
+- `backend/app/main.py`
+- `backend/contracts/openapi.json`
+- `backend/static/swagger-ui/LICENSE`
+- `backend/static/swagger-ui/NOTICE`
+- `backend/static/swagger-ui/favicon-32x32.png`
+- `backend/static/swagger-ui/swagger-ui-bundle.js`
+- `backend/static/swagger-ui/swagger-ui.css`
+- `backend/tests/conftest.py`
+- `backend/tests/test_api_contract.py`
+- `backend/tests/test_auth.py`
+- `docs/ai/SHIFT-S005.md`
+- `docs/engineering.md`
+- `docs/progress.md`
+- `engineering-standard.lock.json`
+- `frontend/app.css`
+- `frontend/login.html`
+- `frontend/tests/index.js`
+- `frontend/tests/login.test.mjs`
+- `frontend/tokens.css`
+- `scripts/check-standard.mjs`
+- `workspace-packages/engineering-standard/.github/pull_request_template.md`
+- `workspace-packages/engineering-standard/README.md`
+- `workspace-packages/engineering-standard/consumer/check-standard.mjs`
+- `workspace-packages/engineering-standard/docs/ai/STD-S006.md`
+- `workspace-packages/engineering-standard/docs/engineering.md`
+- `workspace-packages/engineering-standard/docs/progress.md`
+- `workspace-packages/engineering-standard/docs/quality/api-contract.md`
+- `workspace-packages/engineering-standard/docs/quality/code-review-checklist.md`
+- `workspace-packages/engineering-standard/docs/quality/quality-gates.md`
+- `workspace-packages/engineering-standard/package.json`
+- `workspace-packages/engineering-standard/scripts/sync-consumer.mjs`
+- `workspace-packages/engineering-standard/standard.json`
+- `workspace-packages/engineering-standard/tests/consumer.test.mjs`

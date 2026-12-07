@@ -1,10 +1,11 @@
+import os
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from .database import ScheduleRun, engine
 
-app = FastAPI(title="ShiftFlow 初始化介面", version="0.1.0")
+app = FastAPI(title="ShiftFlow 初始化介面", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
 
 @app.get("/health")
 def health():
@@ -103,3 +104,24 @@ def schedule_model():
 @app.get("/theme.js", include_in_schema=False)
 def theme_script():
     return FileResponse(FRONTEND / "theme.js", media_type="text/javascript")
+
+
+# 文件與靜態資產只在非正式環境註冊，不提供 CDN 備援。
+if os.environ.get("SHIFTFLOW_ENV", "development").strip().lower() != "production":
+    from fastapi.openapi.docs import get_swagger_ui_html
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/docs/assets", StaticFiles(directory=Path(__file__).resolve().parents[1] / "static/swagger-ui"), name="swagger-assets")
+
+    @app.get("/openapi.json", include_in_schema=False)
+    def openapi_contract():
+        return FileResponse(Path(__file__).resolve().parents[1] / "contracts/openapi.json", media_type="application/json")
+
+    @app.get("/docs", include_in_schema=False)
+    def swagger_docs():
+        return get_swagger_ui_html(
+            openapi_url="/openapi.json", title="ShiftFlow API 文件",
+            swagger_js_url="/docs/assets/swagger-ui-bundle.js",
+            swagger_css_url="/docs/assets/swagger-ui.css",
+            swagger_favicon_url="/docs/assets/favicon-32x32.png",
+            swagger_ui_parameters={"validatorUrl": None},
+        )

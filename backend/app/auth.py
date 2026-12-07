@@ -1,6 +1,8 @@
 """本機帳號與工作階段；只依賴標準函式庫。"""
 import hashlib
 import hmac
+import math
+import json
 import os
 from pathlib import Path
 import secrets
@@ -57,21 +59,27 @@ def create_user(username, role, password):
 
 def login(username, password, ip):
     username = username.strip().casefold()
-    keys = ('user:' + digest(username), 'ip:' + digest(ip))
+    # 使用版本前綴，避免沿用舊的跨帳號 IP 鎖定紀錄。
+    keys = ('pair:' + digest(json.dumps([username, ip])), 'ip-window:' + digest(ip))
     now = time.time()
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
-        for key in keys:
+        wait = 0
+        for key, limit in zip(keys, (5, 20)):
             row = db.execute('SELECT * FROM attempts WHERE key=?', (key,)).fetchone()
-            if row and row['failures'] >= 5 and row['until'] > now:
-                return None, 429
+            if row and row['failures'] >= limit and row['until'] > now:
+                wait = max(wait, math.ceil(row['until'] - now))
+        if wait:
+            # 429 的第一個回傳值是剩餘秒數；不寫入失敗紀錄。
+            return wait, 429
         user = db.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
         salt = user['salt'] if user else '00' * 16
         hashed = password_hash(password, salt)
         if not user or not hmac.compare_digest(hashed, user['password_hash']):
             for key in keys:
                 db.execute('''INSERT INTO attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET
-                failures=CASE WHEN until < ? THEN 1 ELSE failures+1 END, until=excluded.until''', (key, now + 60, now))
+                failures=CASE WHEN until <= ? THEN 1 ELSE failures+1 END,
+                until=CASE WHEN until <= ? THEN excluded.until ELSE until END''', (key, now + 60, now, now))
             return None, 401
         db.execute('DELETE FROM attempts WHERE key=?', (keys[0],))
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)

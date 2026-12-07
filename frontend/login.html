@@ -20,7 +20,7 @@
     <main class="login" id="login-main">
       <p class="brand">ShiftFlow</p>
       <h1>登入排班系統</h1>
-      <form>
+      <form method="post" action="/api/auth/login">
         <label for="username">
           帳號
           <input
@@ -41,7 +41,7 @@
           />
         </label>
         <button class="primary">登入</button>
-        <p role="alert"></p>
+        <div role="alert" hidden><span aria-hidden="true">⚠</span><span id="login-error"></span></div>
       </form>
     </main>
     <script type="module">
@@ -51,6 +51,10 @@
       // 送出登入資料，完成後清空密碼欄位。
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        const alert = form.querySelector("[role=alert]");
+        const message = document.querySelector("#login-error");
+        message.textContent = "";
+        alert.hidden = true;
         const button = form.querySelector("button");
         button.disabled = true;
         button.textContent = "登入中…";
@@ -68,12 +72,16 @@
             location.replace("/");
             return;
           }
-          document.querySelector("[role=alert]").textContent = (
-            await response.json()
-          ).error;
+          let error = "登入失敗，請稍後再試。";
+          try {
+            const value = await response.json();
+            if (typeof value?.error === "string" && value.error.trim()) error = value.error;
+          } catch { /* 非 JSON 回應使用通用提示。 */ }
+          message.textContent = error;
+          alert.hidden = false;
         } catch {
-          document.querySelector("[role=alert]").textContent =
-            "連線失敗，請稍後重試。";
+          message.textContent = "連線失敗，請稍後重試。";
+          alert.hidden = false;
         } finally {
           document.querySelector("#password").value = "";
           button.disabled = false;

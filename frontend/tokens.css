@@ -11,6 +11,7 @@
   --ac-success: #1b7a4b;
   --ac-warning: #8a5a00;
   --ac-danger: #c42b2b;
+  --ac-danger-bg: #fff0f0;
   --ac-info: #1f6ab0;
   --ac-early-bg: #eef1ff;
   --ac-mid-bg: #eaf6ef;
@@ -61,6 +62,7 @@
   --ac-success: #4cc38a;
   --ac-warning: #e8ac4a;
   --ac-danger: #ff7b72;
+  --ac-danger-bg: #391e24;
   --ac-info: #6cb6ff;
   --ac-early-bg: #232d50;
   --ac-mid-bg: #17382b;

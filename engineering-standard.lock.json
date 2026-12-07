@@ -1,11 +1,14 @@
 {
   "name": "agentcraft-engineering-standard",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "source": "workspace-packages/engineering-standard",
   "repository": "https://github.com/000yuying/agentcraft-engineering-standard",
   "state": "vendored-snapshot",
   "files": {
-    "docs/engineering.md": "f7b05b58da2665cddf1a105445cb691a7116590369de8a3e492ed3b44e868d77",
-    ".github/pull_request_template.md": "d0193fd37036b0b7bcf838d10383e9b3eee3facbba4ff6b29cbf181b19faa446"
+    "docs/engineering.md": "739dffaa9beca751851baf337afc81d488e222b4f1ff217d40e2e3ee0b1f9db1",
+    ".github/pull_request_template.md": "fc39bb35ff75b14d85580e598dd4c2ca77a3294a10f8414c9105f6ace6310a0b"
+  },
+  "api": {
+    "openapi": "backend/contracts/openapi.json"
   }
 }

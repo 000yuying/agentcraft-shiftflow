@@ -1,3 +1,4 @@
+import secrets
 import subprocess
 import sys
 import time
@@ -5,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from app import auth
 from app.main import app
-PASSWORD = 'synthetic-test-password'
+PASSWORD = secrets.token_urlsafe(24)
 
 def cli(password=PASSWORD, confirmation=PASSWORD):
     return subprocess.run([sys.executable, '-m', 'app.account_cli', '--password-stdin'], input=f'synthetic\nmanager\n{password}\n{confirmation}\n', text=True, capture_output=True)
@@ -105,13 +106,46 @@ def test_csrf_origin():
     assert TestClient(app).post('/api/auth/login',json={},headers={'Origin':'https://outside.invalid'}).status_code == 403
 
 def test_rate_limit_expiry(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(auth.time, 'time', lambda: clock[0])
+    auth.create_user('other', 'viewer', PASSWORD)
     client = TestClient(app)
     for _ in range(5):
-        assert client.post('/api/auth/login',json={'username':'missing','password':PASSWORD}).status_code == 401
-    assert client.post('/api/auth/login',json={'username':'other','password':PASSWORD}).status_code == 429
-    future = time.time()+61
-    monkeypatch.setattr(auth.time,'time',lambda:future)
-    assert client.post('/api/auth/login',json={'username':'missing','password':PASSWORD}).status_code == 401
+        assert client.post('/api/auth/login', json={'username':'missing','password':PASSWORD}).status_code == 401
+    # 同一 IP 的其他帳號仍可登入；鎖定帳號的大小寫及空白會正規化。
+    assert client.post('/api/auth/login', json={'username':'other','password':PASSWORD}).status_code == 200
+    clock[0] += 15.2
+    blocked = client.post('/api/auth/login', json={'username':' MISSING ','password':PASSWORD})
+    assert blocked.status_code == 429
+    assert blocked.headers['Retry-After'] == '45'
+    assert blocked.json() == {'error':'嘗試次數過多，請 45 秒後再試。'}
+    clock[0] = 1059.9
+    assert client.post('/api/auth/login', json={'username':'missing','password':PASSWORD}).headers['Retry-After'] == '1'
+    clock[0] = 1060
+    assert client.post('/api/auth/login', json={'username':'missing','password':PASSWORD}).status_code == 401
+
+
+def test_ip_limit_and_pair_isolation(monkeypatch):
+    clock = [2000.0]
+    monkeypatch.setattr(auth.time, 'time', lambda: clock[0])
+    for index in range(20):
+        assert auth.login(str(index), PASSWORD, 'shared')[1] == 401
+    assert auth.login('new', PASSWORD, 'shared') == (60, 429)
+    assert auth.login('0', PASSWORD, 'another')[1] == 401
+    clock[0] += 60
+    assert auth.login('new', PASSWORD, 'shared')[1] == 401
+
+
+def test_failed_attempts_do_not_extend_window(monkeypatch):
+    clock = [3000.0]
+    monkeypatch.setattr(auth.time, 'time', lambda: clock[0])
+    for _ in range(5):
+        assert auth.login('account', PASSWORD, 'shared')[1] == 401
+        clock[0] += 10
+    assert auth.login('account', PASSWORD, 'shared') == (10, 429)
+    clock[0] = 3060
+    assert auth.login('account', PASSWORD, 'shared')[1] == 401
+
 
 def test_session_expiry(monkeypatch):
     client = signed()

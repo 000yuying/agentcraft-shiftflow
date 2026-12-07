@@ -46,11 +46,12 @@ export async function syncConsumer(target, source = packageRoot) {
     state: 'vendored-snapshot',
     files: Object.fromEntries(snapshots.map(file => [file, manifest.files[file]])),
   };
-  writes.set('engineering-standard.lock.json', Buffer.from(json(lock)));
   const lockPath = resolve(target, 'engineering-standard.lock.json');
   await safeDestination(target, lockPath);
   const oldLockBody = await readOptional(lockPath);
   const oldLock = oldLockBody ? JSON.parse(oldLockBody) : null;
+  if (oldLock && Object.hasOwn(oldLock, 'api')) lock.api = oldLock.api;
+  writes.set('engineering-standard.lock.json', Buffer.from(json(lock)));
   if (oldLock && oldLock.source !== vendor) throw new Error('既有來源位置不同，請先人工確認。');
   const oldManifestPath = resolve(target, vendor, 'standard.json');
   await safeDestination(target, oldManifestPath);

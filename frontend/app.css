@@ -475,6 +475,15 @@ meter {
 }
 .login [role="alert"] {
   color: var(--ac-danger);
+  background: var(--ac-danger-bg);
+  border: var(--ac-line) solid var(--ac-danger);
+  border-radius: var(--ac-r2);
+  padding: var(--ac-s3);
+  display: flex;
+  gap: var(--ac-s2);
+}
+.login [role="alert"][hidden] {
+  display: none;
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .shell {

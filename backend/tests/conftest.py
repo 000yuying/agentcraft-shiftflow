@@ -1,3 +1,4 @@
+import secrets
 import pytest
 from app import auth
 
@@ -5,8 +6,9 @@ from app import auth
 def isolated_auth(tmp_path, monkeypatch, request):
     monkeypatch.setenv('SHIFTFLOW_AUTH_DB', str(tmp_path / 'auth.sqlite3'))
     if request.module.__name__.endswith('test_scheduling_http'):
-        auth.create_user('regression', 'manager', 'regression-test-password')
-        token, _ = auth.login('regression', 'regression-test-password', 'regression')
+        password = secrets.token_urlsafe(24)
+        auth.create_user('regression', 'manager', password)
+        token, _ = auth.login('regression', password, 'regression')
         client = request.module.client
         client.cookies.set(auth.COOKIE, token)
         client.headers['X-CSRF-Token'] = auth.session(token)['csrf']
