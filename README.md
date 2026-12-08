@@ -35,8 +35,6 @@
 
 ## 畫面
 
-截圖待補
-
 ![週班表](docs/images/schedule.png)
 
 ## 本機啟動
