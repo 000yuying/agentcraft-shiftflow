@@ -80,3 +80,16 @@
   --ac-demand-small: 60px;
   --ac-overlay: #1f232980;
 }
+
+:root {
+  --ac-amber: #805000;
+  --ac-amber-bg: #fff3d6;
+  --ac-rose: #a32955;
+  --ac-rose-bg: #ffeaf1;
+}
+:root[data-theme="dark"] {
+  --ac-amber: #ffd080;
+  --ac-amber-bg: #403019;
+  --ac-rose: #ffadc8;
+  --ac-rose-bg: #451e30;
+}

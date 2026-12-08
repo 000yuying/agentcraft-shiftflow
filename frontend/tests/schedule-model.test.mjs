@@ -117,3 +117,49 @@ test("每日人力與本週工作量包含上限及文字狀態所需資訊", as
     0,
   );
 });
+
+test("五種顏色、舊值與自訂班名維持一致對應", async () => {
+  const { shiftColors, shiftColor, colorForType } = await import("../schedule-model.js");
+  const w = demoWorkspace();
+  assert.deepEqual(shiftColors.slice(0, 3).map((c) => c.value), ["early", "mid", "late"]);
+  for (const { value } of shiftColors) {
+    w.types[0].color = value;
+    assert.deepEqual(validate(w), []);
+    assert.equal(shiftColor(value), `shift-${value}`);
+    assert.equal(colorForType(w.types, "早班"), `shift-${value}`);
+    assert.equal(JSON.parse(JSON.stringify(w)).types[0].color, value);
+  }
+  assert.equal(colorForType([{ name: "支援", color: "late" }], "支援"), "shift-late");
+  w.types[0].color = "unknown";
+  assert.ok(validate(w).length);
+  assert.throws(() => toPayload(w));
+  assert.equal(shiftColor("unknown"), "shift-early");
+  assert.equal(colorForType([], "不存在"), "shift-early");
+});
+
+test("深淺色五種班別文字與底色均達 WCAG AA", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../tokens.css", import.meta.url), "utf8");
+  const themes = { light: {}, dark: {} };
+  for (const block of css.matchAll(/:root([^{}]*)\{([^}]+)\}/g)) {
+    for (const token of block[2].matchAll(/(--[\w-]+):\s*(#[\da-f]{6});/gi)) {
+      if (!block[1].includes("dark")) themes.light[token[1]] = token[2];
+      else themes.dark[token[1]] = token[2];
+    }
+  }
+  const luminance = (hex) => {
+    const rgb = hex.slice(1).match(/../g).map((v) => {
+      const n = parseInt(v, 16) / 255;
+      return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+    });
+    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+  };
+  for (const [theme, overrides] of Object.entries(themes)) {
+    const tokens = { ...themes.light, ...overrides };
+    for (const [name, ink] of [["early", "primary"], ["mid", "success"], ["late", "late"], ["amber", "amber"], ["rose", "rose"]]) {
+      const values = [tokens[`--ac-${name}-bg`], tokens[`--ac-${ink}`]].map(luminance).sort((a, b) => b - a);
+      const ratio = (values[0] + 0.05) / (values[1] + 0.05);
+      assert.ok(ratio >= 4.5, `${theme} ${name}: ${ratio.toFixed(2)}:1`);
+    }
+  }
+});

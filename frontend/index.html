@@ -114,13 +114,14 @@
                         {{workspace.start}} 起 · 每人每天最多一班
                       </p>
                     </div>
-                    <div class="legend">
+                    <div class="legend" aria-label="班別顏色圖例">
                       <span
                         v-for="t in workspace.types"
                         class="shift"
-                        :class="t.color"
+                        :class="shiftColor(t.color)"
                       >
-                        {{t.name}}
+                        <span class="color-chip" aria-hidden="true"></span>
+                        {{t.name}} · {{t.time}}
                       </span>
                     </div>
                   </div>
@@ -380,7 +381,7 @@
                       <tr>
                         <th>名稱</th>
                         <th>時段</th>
-                        <th>色彩標記</th>
+                        <th>顯示顏色</th>
                         <th v-if="manager">管理</th>
                       </tr>
                     </thead>
@@ -389,7 +390,10 @@
                         <th>{{t.name}}</th>
                         <td>{{t.time}}</td>
                         <td>
-                          <span class="shift" :class="t.color">{{t.name}}</span>
+                          <span class="shift" :class="shiftColor(t.color)">
+                            <span class="color-chip" aria-hidden="true"></span>
+                            {{shiftColors.find(c=>c.value===t.color)?.label}}
+                          </span>
                         </td>
                         <td v-if="manager">
                           <button @click="editType(i)">編輯</button>
@@ -413,14 +417,25 @@
                       required
                     />
                   </label>
-                  <label>
-                    色彩標記
-                    <select v-model="typeForm.color">
-                      <option value="early">早班色</option>
-                      <option value="mid">中班色</option>
-                      <option value="late">晚班色</option>
-                    </select>
-                  </label>
+                  <fieldset class="color-picker">
+                    <legend>顯示顏色</legend>
+                    <label
+                      v-for="c in shiftColors"
+                      :key="c.value"
+                      class="color-option"
+                    >
+                      <input
+                        type="radio"
+                        name="shift-color"
+                        :value="c.value"
+                        v-model="typeForm.color"
+                        required
+                      />
+                      <span class="shift" :class="shiftColor(c.value)">
+                        <span class="color-chip" aria-hidden="true"></span>{{c.label}}
+                      </span>
+                    </label>
+                  </fieldset>
                   <button class="primary">儲存班別</button>
                   <button type="button" @click="typeForm=null">取消</button>
                 </form>

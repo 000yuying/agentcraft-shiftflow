@@ -1,5 +1,21 @@
 // 工作資料與 API 轉換保持純函式，不依賴 Vue 或瀏覽器。
 export const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+// 色票沿用舊資料值；樣式名稱只由這份白名單產生。
+export const shiftColors = [
+  { value: "early", label: "藍色" },
+  { value: "mid", label: "綠色" },
+  { value: "late", label: "紫色" },
+  { value: "amber", label: "琥珀色" },
+  { value: "rose", label: "玫瑰色" },
+];
+// 未知顏色僅在顯示時退回藍色，輸入驗證仍拒絕未知值。
+export function shiftColor(value) {
+  return `shift-${shiftColors.find((c) => c.value === value)?.value || "early"}`;
+}
+// 依班別名稱對應顏色，不依名稱含義或排列順序推斷。
+export function colorForType(types, name) {
+  return shiftColor(types.find((t) => t.name === name)?.color);
+}
 // 展開連續七天的日期。
 export function dates(start) {
   const day = new Date(`${start}T00:00:00Z`);
@@ -69,7 +85,7 @@ export function validate(w) {
       errors.push(`${label}姓名或名稱不可空白、重複或過長。`);
   }
   for (const t of w.types)
-    if (!t.time.trim() || !["early", "mid", "late"].includes(t.color))
+    if (!t.time.trim() || !shiftColors.some((c) => c.value === t.color))
       errors.push("班別時段與色彩必須填寫。");
   for (const p of w.workers)
     if (

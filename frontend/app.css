@@ -233,17 +233,65 @@ tfoot {
   border-radius: var(--ac-r1);
   padding: var(--ac-s1) var(--ac-s2);
 }
-.early {
-  background: var(--ac-early-bg);
-  color: var(--ac-primary);
+/* 色票、圖例及排班格共用相同的 token 對應。 */
+.shift-early {
+  --shift-bg: var(--ac-early-bg);
+  --shift-ink: var(--ac-primary);
 }
-.mid {
-  background: var(--ac-mid-bg);
-  color: var(--ac-success);
+.shift-mid {
+  --shift-bg: var(--ac-mid-bg);
+  --shift-ink: var(--ac-success);
 }
-.late {
-  background: var(--ac-late-bg);
-  color: var(--ac-late);
+.shift-late {
+  --shift-bg: var(--ac-late-bg);
+  --shift-ink: var(--ac-late);
+}
+.shift-amber {
+  --shift-bg: var(--ac-amber-bg);
+  --shift-ink: var(--ac-amber);
+}
+.shift-rose {
+  --shift-bg: var(--ac-rose-bg);
+  --shift-ink: var(--ac-rose);
+}
+.shift {
+  background: var(--shift-bg);
+  color: var(--shift-ink);
+  border-inline-start: var(--ac-s1) solid var(--shift-ink);
+}
+.color-chip {
+  display: inline-block;
+  width: var(--ac-s3);
+  height: var(--ac-s3);
+  background: var(--shift-ink);
+  margin-inline-end: var(--ac-s2);
+  border-radius: var(--ac-r1);
+}
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ac-s3);
+  border: var(--ac-line) solid var(--ac-border-strong);
+  padding: var(--ac-s3);
+}
+.color-option {
+  display: flex;
+  align-items: center;
+  min-height: var(--ac-touch);
+  cursor: pointer;
+}
+.color-option input {
+  min-height: auto;
+  padding: 0;
+  accent-color: var(--ac-primary);
+}
+.color-option input:checked + .shift {
+  outline: var(--ac-focus) solid var(--ac-text);
+  outline-offset: var(--ac-s1);
+}
+.color-option input:focus-visible + .shift {
+  outline: var(--ac-focus) solid var(--ac-primary);
+  outline-offset: var(--ac-s2);
 }
 .empty {
   padding: var(--ac-s12) var(--ac-s4);

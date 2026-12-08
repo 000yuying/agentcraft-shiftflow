@@ -1,5 +1,8 @@
 import { createApp, ref, computed, watch, nextTick } from "/vue.js";
 import {
+  shiftColors,
+  shiftColor,
+  colorForType,
   emptyWorkspace,
   demoWorkspace,
   dates,
@@ -286,6 +289,7 @@ const workspaceApp = {
         !t.name.trim() ||
         t.name.trim().length > 69 ||
         !t.time.trim() ||
+        !shiftColors.some((c) => c.value === t.color) ||
         workspace.value.types.some(
           (v, i) =>
             i !== typeEditIndex.value && v.name.trim() === t.name.trim(),
@@ -320,9 +324,7 @@ const workspaceApp = {
     }
     // 依班別取得色彩標記。
     function color(name) {
-      return (
-        workspace.value.types.find((t) => t.name === name)?.color || "early"
-      );
+      return colorForType(workspace.value.types, name);
     }
     // 判斷當日是否有未滿需求。
     function dailyShort(day) {
@@ -357,6 +359,8 @@ const workspaceApp = {
       }
     }
     return {
+      shiftColors,
+      shiftColor,
       search,
       dark,
       changeTheme,

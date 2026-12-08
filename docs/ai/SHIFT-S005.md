@@ -174,3 +174,32 @@ Portal workspace-management 全域進度未修改：本次授權僅限此 worktr
 - `workspace-packages/engineering-standard/scripts/sync-consumer.mjs`
 - `workspace-packages/engineering-standard/standard.json`
 - `workspace-packages/engineering-standard/tests/consumer.test.mjs`
+
+
+## 第五輪：班別顏色可見性（2026-12-08）
+
+延續 feat/SHIFT-S005-ui-redesign，起點 7a9acd3，工作目錄原為乾淨；本輪依使用者最新授權提交，不推送、合併或建立 PR。本文開頭及歷史段落的「不提交」僅適用先前輪次。
+
+### 修改內容
+
+- 「顯示顏色」改為藍、綠、紫、琥珀、玫瑰五種實際色票，使用原生同組 radio，支援 Tab、方向鍵、空白鍵；選中外框與鍵盤焦點外框明確區分。
+- 保留 early／mid／late 值，新增 amber／rose；純模型集中白名單、顯示 class 及班名對應，未知值驗證拒絕，顯示容錯退回藍色。班別表單同步檢查白名單。
+- 班別列表顯示色塊與白話顏色名稱；週班表每個班別標籤使用共同 token 底色、文字與左側色條，上方圖例顯示色塊、班名與時段。新增色碼皆在 tokens.css。
+- 沿用前端 localStorage 工作資料保存；後端只接收 shifts／workers，不含 color 欄位，沒有後端顏色驗證可同步，也未更動 API 或後端。檢視者仍從既有契約重建預設色彩與「未提供時段」，不會取得管理者自訂色彩；跨帳號色彩保存不在本輪實作範圍。
+- 擴充純邏輯測試與真實 token 對比度檢查；瀏覽器腳本新增圖例、深淺色非透明且不同底色、原生 radio 方向鍵操作，以及改玫瑰色後重新求解的列表／班表對應斷言。
+
+### 實際驗證
+
+- `npm --prefix frontend test`：9 通過，0 失敗；涵蓋新舊色值、自訂班名對應、未知值拒絕及深淺色五色文字／底色全部至少 4.5:1（WCAG AA）。
+- `npm --prefix frontend run build`：結束碼 1，package.json 沒有 build script；本專案直接提供靜態頁與本機 Vue，不宣稱建置通過。
+- `node --check frontend/app.js`、`node --check frontend/acceptance/scheduling.mjs`：通過；模型與測試亦已由 Node 測試實際解析執行。
+- 使用既有 @vue/compiler-dom 編譯完整 #app：通過，輸出既有非瀏覽器 decodeEntities 提醒；不等同瀏覽器驗收。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：均通過；僅代表 0.3.0 規範一致及格式檢查。
+- `node frontend/acceptance/scheduling.mjs`：結束碼 1，缺少 playwright 套件（ERR_MODULE_NOT_FOUND），未啟動瀏覽器、未安裝套件。實際畫面、方向鍵操作、手機版面與 axe 尚未驗證。
+- 後端未修改，本輪未重跑後端或資料庫測試；先前資料庫限制仍見歷史紀錄。
+- `git diff --check`：通過。檢閱本輪差異未新增憑證、個資、環境檔或私人路徑；未使用專用敏感資料掃描工具。
+- Portal workspace-management 位於可寫範圍之外，未修改；請派工者同步本段全域進度索引。人工驗收及發布未執行。
+
+### 提交受阻
+
+已執行 git add 與本地 commit 指令，但建立共用 Git 中繼資料 index.lock 時遭沙箱拒絕（Operation not permitted），未進入提交。依環境規則重試提權，工具回覆 approval request failed，未能送出核准請求。修改完整保留於本 worktree，尚未暫存或產生本輪 Commit；建議提交標題為 `fix(SHIFT-S005): 顯示班別色票並統一週班表顏色與圖例`。未推送、合併或建立 PR。

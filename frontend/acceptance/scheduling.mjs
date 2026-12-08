@@ -38,6 +38,15 @@ try {
       `${viewport.width}px：週班表 不應有整頁水平溢出`,
     );
     assert.ok((await page.locator(".calendar .shift").count()) > 0);
+    assert.equal(await page.locator('.legend .color-chip').count(), 3);
+    assert.match(await page.locator('.legend').textContent(), /早班 · 07:00–15:00/);
+    for (const dark of [false, true]) {
+      await page.evaluate((dark) => document.documentElement.dataset.theme = dark ? "dark" : "light", dark);
+      const colors = await page.locator('.calendar .shift').evaluateAll((nodes) =>
+        Object.fromEntries(nodes.map((node) => [node.textContent.trim(), getComputedStyle(node).backgroundColor])));
+      assert.equal(new Set(Object.values(colors)).size, 3);
+      assert.ok(Object.values(colors).every((c) => c !== 'rgba(0, 0, 0, 0)'));
+    }
     const name = await page.locator(".calendar tbody th").first().textContent();
     await page.getByLabel("搜尋員工", { exact: true }).fill(name.trim());
     assert.equal(await page.locator(".calendar tbody tr").count(), 1);
@@ -73,6 +82,20 @@ try {
     await page.reload();
     await page.locator(".calendar tbody tr").first().waitFor();
     assert.equal(await page.locator(".calendar tbody tr").count(), 12);
+    await page.goto(base + "/#types");
+    await page.getByRole('button', { name: '編輯', exact: true }).first().click();
+    assert.equal(await page.getByRole('radio').count(), 5);
+    const blue = page.getByRole('radio', { name: '藍色', exact: true });
+    await blue.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.getByRole('radio', { name: '綠色', exact: true }).isChecked(), true);
+    await page.getByRole('radio', { name: '玫瑰色', exact: true }).check();
+    await page.getByRole('button', { name: '儲存班別', exact: true }).click();
+    assert.equal(await page.locator('tbody .shift-rose').count(), 1);
+    await page.getByRole('button', { name: '產生班表', exact: true }).click();
+    await page.goto(base + "/#schedule");
+    await page.locator('.calendar .shift-rose').first().waitFor();
+    assert.match(await page.locator('.legend .shift-rose').textContent(), /早班/);
     await page.goto(base + "/#demand");
     await page
       .getByLabel("2026-12-07 早班 需求人數", { exact: true })
