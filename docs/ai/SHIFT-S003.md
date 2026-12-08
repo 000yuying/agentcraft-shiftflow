@@ -12,3 +12,26 @@
 執行、Commit、PR 與人工核准尚未產生者保持空白，不把角色分工當成多位真人審查。
 
 狀態與依賴的規劃來源為 Portal workspace-management/portfolio.json；工程事實以本 Repo Commit、測試與 PR 為準。
+
+## 2026-12-06 真實排班 CLI 與交接
+
+依使用者本輪授權，先交付不依賴 ERP 整合的排班核心流程；原 ERP-S003 正式依賴保留。獨立分支 feat/SHIFT-S003-schedule-cli，不修改原產品工作目錄、不合併或發布。
+
+新增 backend/app/scheduling.py 與 schedule_cli.py，沿用鎖定 OR-Tools 9.15.6755。核心不依賴 HTTP 或資料庫：驗證輸入、人員可用班別、單日最多一班、需求人數及每人班數上限；有限時求解，分開可行、已證明無解及時間內未確定；無解不產生部分安排。CLI 只讀指定 JSON 並輸出 stdout，不覆寫來源或保存產品資料。
+
+實際執行 python -m pytest tests/test_scheduling.py -q：11 項通過。涵蓋真實求解約束、需求不足、單日衝突、容量不足、重複識別、非法日期、布林需求人數、未知班別、負上限、CLI 來源未變及錯誤不洩漏私人路徑。範例 CLI 實際回傳 feasible 並完成三班各一人。第一次在 Repo 根執行命令因工作目錄錯誤未找到 app；改由 README 指定 backend 目錄執行後通過，不把首次失敗算成通過。
+
+未執行：本輪 PostgreSQL／HTTP 回歸、完整產品 UI、桌面手機畫面、人工調班／保存、工時／休息／公平性、法規檢查與效能量測。沒有新增可用網站網址，不以 CLI 結果宣稱完整 MVP。人工驗收及正式發布仍待本人確認。
+
+
+## SHIFT-S003 Vue 排班工作台（2026-12-06）
+
+本輪將既有 OR-Tools 核心接上 Vue 3.5.47 操作頁及同來源 POST /api/schedules/solve；不依賴產品資料庫。先在 frontend 執行 npm ci，再在 backend 的既有 Python 隔離環境執行 `uvicorn app.main:app --host 127.0.0.1 --port 8015`，開啟 http://127.0.0.1:8015/，無須帳號。每行輸入班別識別、日期、需求人數，以及人員識別、班數上限、可用班別；按「產生班表」查看實際求解結果。可行時按「保存排班需求」，重新整理後按「載入已保存需求」重新求解。修改需求會清除過期結果；無解或非法輸入不能保存班表。
+
+需求存在此來源瀏覽器 localStorage，不是 PostgreSQL 正式班表。前端 Vue 由鎖定本機 npm 套件提供，無外部 CDN。API 拒絕超過 128 KiB 或跨來源輸入，求解限時沿用兩秒；僅綁定 loopback 使用，不提供公開服務或正式多人權限。
+
+實際驗證：14 項求解核心／HTTP／頁面測試通過（既有 telemetry 與 httpx 棄用提醒仍在）；真實 Chromium 桌面 1440×1000／手機 390×844 各一條操作通過，涵蓋求解、保存重載、修改後清除結果、無解及錯誤提示、無水平溢出。Postman 初始化成功；目前 CLI 無 status 子命令，組織契約／消費者關係未核對。契約見 backend/contracts/openapi.json，可重跑請求見 postman/collections/scheduling。首次 8013 啟動受既有服務占用，改用 8015，不停止其他程序。
+
+尚缺：人工調班驗證、PostgreSQL 正式保存、登入權限、工時／休息／公平性／法規與效能量測；人工驗收、合併及部署未執行。下一步在既有任務補上人工調整及限制重新驗證，再接資料庫保存。
+
+Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；collection run 對本機真實服務執行一個請求、2 個斷言全部通過，結束碼 0。CLI 未登入，沒有雲端工作區結果；未更新 CLI 或要求登入。

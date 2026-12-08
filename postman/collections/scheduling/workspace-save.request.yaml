@@ -1,0 +1,23 @@
+$kind: http-request
+name: 保存工作區草稿與班別顏色
+method: PUT
+url: '{{baseUrl}}/api/workspace'
+headers:
+  Content-Type: application/json
+  X-CSRF-Token: '{{csrfToken}}'
+  Cookie: 'shiftflow_session={{sessionToken}}'
+body:
+  type: json
+  content: |
+    {"workspace":{"start":"2026-12-07","workers":[{"name":"測試員工","max":5,"types":["早班"],"days":[0]}],"types":[{"name":"早班","time":"07:00–15:00","color":"rose"}],"demand":{"2026-12-07_早班":1}},"generate":true}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('管理者產生並保存工作區', () => pm.response.to.have.status(200));
+      pm.test('保留班別顏色與真實求解結果', () => {
+        const value = pm.response.json();
+        pm.expect(value.workspace.types[0].color).to.eql('rose');
+        pm.expect(value.result.status).to.eql('feasible');
+        pm.expect(value.result.assignments[0].worker_ids).to.eql(['測試員工']);
+      });

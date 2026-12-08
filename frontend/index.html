@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ShiftFlow 週班表</title>
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到主要內容</a>
+    <div id="app" v-cloak>
+      <div class="shell">
+        <button
+          v-if="menu"
+          class="scrim"
+          @click="closeMenu"
+          aria-label="關閉導覽選單"
+        ></button>
+        <aside ref="drawer" :class="{open:menu}">
+          <a class="brand" href="#schedule">▦ ShiftFlow</a>
+          <nav aria-label="主要導覽" @click="menu&&closeMenu()">
+            <a
+              v-for="(label,key) in pages"
+              :href="'#'+key"
+              :aria-current="page===key?'page':null"
+            >
+              {{label}}
+            </a>
+          </nav>
+          <div class="identity">
+            <strong :title="identity.username">{{identity.username}}</strong>
+            <p>{{manager?'排班管理者':'檢視者'}}</p>
+            <button @click="logout">登出</button>
+          </div>
+        </aside>
+        <div class="content">
+          <header>
+            <button
+              class="menu"
+              ref="menuButton"
+              @click="menu?closeMenu():openMenu()"
+              :aria-expanded="menu"
+              aria-label="切換導覽選單"
+            >
+              ☰ 選單
+            </button>
+            <div>
+              <h1>{{title}}</h1>
+              <div v-if="manager&&loaded" class="actions">
+                <small role="status">{{saveStatus}}</small>
+                <button v-if="saveStatus==='儲存失敗，重試'" @click="retrySave">
+                  重試儲存
+                </button>
+              </div>
+            </div>
+            <div class="actions">
+              <input
+                v-if="page==='schedule'||page==='workers'"
+                class="search"
+                v-model="search"
+                aria-label="搜尋員工"
+                placeholder="搜尋員工"
+              />
+              <button
+                @click="changeTheme"
+                aria-label="切換深色模式"
+                :aria-pressed="dark"
+              >
+                ◐
+              </button>
+              <button
+                v-if="manager&&page==='schedule'"
+                class="primary"
+                @click="solve"
+                :disabled="busy||!loaded||!!step"
+                :aria-busy="busy"
+              >
+                {{busy?'產生中…':'產生班表'}}
+              </button>
+            </div>
+          </header>
+          <main id="main" tabindex="-1">
+            <p v-if="!manager" class="banner">
+              檢視者：工作資料與班表由管理者建立
+            </p>
+            <p v-if="error" role="alert" class="alert">{{error}}</p>
+            <p v-if="notice" role="status" class="success">{{notice}}</p>
+            <p v-if="slow" role="status">正在檢查人員可用時段與需求，請稍候…</p>
+            <button v-if="!loaded" @click="loadWorkspace">
+              重新載入工作資料
+            </button>
+            <section v-if="manager&&legacy" class="card">
+              <p>發現這台瀏覽器的舊資料，要匯入嗎？</p>
+              <button @click="importLegacy">匯入舊資料</button>
+              <button @click="legacy=null">略過</button>
+            </section>
+            <fieldset :disabled="busy||!loaded" class="workspace">
+              <template v-if="page==='schedule'">
+                <div class="stats">
+                  <article
+                    v-for="(label,key) in {assigned:'本週排班人次',coverage:'需求覆蓋率',unfilled:'人力不足的班',workers:'員工數'}"
+                  >
+                    <p>{{label}}</p>
+                    <strong>
+                      {{result||key==='workers'?stats[key]:'—'}}{{key==='coverage'&&result?'%':''}}
+                    </strong>
+                    <small v-if="key==='coverage'&&result">
+                      {{stats.assigned}}／{{stats.demand}} 人次
+                    </small>
+                    <small v-if="key==='unfilled'&&result?.status!=='feasible'">
+                      請查看下方人力不足說明
+                    </small>
+                  </article>
+                </div>
+                <section v-if="page==='schedule'" class="card">
+                  <div class="section-head">
+                    <div>
+                      <h2>團隊週班表</h2>
+                      <p class="muted">
+                        {{workspace.start}} 起 · 每人每天最多一班
+                      </p>
+                    </div>
+                    <div class="legend" aria-label="班別顏色圖例">
+                      <span
+                        v-for="t in workspace.types"
+                        class="shift"
+                        :class="shiftColor(t.color)"
+                      >
+                        <span class="color-chip" aria-hidden="true"></span>
+                        {{t.name}} · {{t.time}}
+                      </span>
+                    </div>
+                  </div>
+                  <div
+                    v-if="result?.status==='feasible'"
+                    class="table-scroll"
+                    tabindex="0"
+                    aria-label="可橫向捲動的週班表"
+                  >
+                    <table class="calendar">
+                      <caption>
+                        員工每週班表
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">員工</th>
+                          <th scope="col">本週</th>
+                          <th v-for="(day,i) in days" scope="col">
+                            {{weekdays[(new Date(day).getUTCDay()+6)%7]}}
+                            {{Number(day.slice(8))}}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="row in rows" :key="row.name">
+                          <th scope="row">{{row.name}}</th>
+                          <td>
+                            <span :class="{warning:row.full}">
+                              {{row.assigned}}／{{row.max}}
+                              <span v-if="row.full">已滿</span>
+                            </span>
+                          </td>
+                          <td v-for="(cell,i) in row.cells" :key="i">
+                            <span
+                              v-for="s in cell"
+                              class="shift"
+                              :class="color(s.name)"
+                            >
+                              {{s.name}}
+                            </span>
+                            <span v-if="!cell.length" class="sr-only">休</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <th scope="row">已排／需求</th>
+                          <td>—</td>
+                          <td
+                            v-for="day in days"
+                            :class="{warning:dailyShort(day)}"
+                          >
+                            {{daily(day)}}
+                            <span v-if="dailyShort(day)">未滿</span>
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <div v-else class="empty">
+                    <h3>
+                      {{!manager?'管理者尚未建立班表':step?.text||(result?'目前排不出班表':'尚未產生本週班表')}}
+                    </h3>
+                    <p v-if="manager">
+                      {{step?'請先完成以下資料，再產生班表。':'按上方「產生班表」，結果會自動儲存。'}}
+                    </p>
+                    <div v-if="manager" class="actions">
+                      <a v-if="step" :href="'#'+step.page">{{step.action}}</a>
+                      <button v-if="completelyEmpty" @click="demo">
+                        載入示範資料
+                      </button>
+                    </div>
+                  </div>
+                </section>
+                <section class="card">
+                  <div class="section-head">
+                    <h2>
+                      人力不足的班
+                      <span class="count">
+                        {{result?missing.length:'—'}} 個班次
+                      </span>
+                    </h2>
+                    <span
+                      v-if="result&&result.status!=='feasible'"
+                      class="warning"
+                    >
+                      請調整員工或需求
+                    </span>
+                  </div>
+                  <p v-if="!result" class="muted">產生班表後顯示檢查結果。</p>
+                  <p v-else-if="result.status==='feasible'" class="success">
+                    ✓ 所有需求均已完整滿足。
+                  </p>
+                  <template v-else>
+                    <p>請到員工頁增加可上班的人員，或到需求頁調整需求人數。</p>
+                    <ul>
+                      <li v-for="s in missing">
+                        {{s.date}} {{s.id.slice(11)}}：需求 {{s.demand}}
+                        人，可用 {{s.available}} 人，缺 {{s.missing}} 人
+                      </li>
+                    </ul>
+                    <p v-if="!missing.length">
+                      各班可用人數足夠，但可能有同一天排多班或每週班數不足。請到員工頁調整可上班的星期與班數上限。
+                    </p>
+                  </template>
+                </section>
+              </template>
+              <section v-if="page==='workers'" class="card">
+                <div class="section-head">
+                  <h2>員工名冊</h2>
+                  <button v-if="manager" @click="editWorker()">新增員工</button>
+                </div>
+                <div v-if="!workspace.workers.length" class="empty">
+                  <h3>{{manager?'還沒有員工':'管理者尚未建立班表'}}</h3>
+                  <template v-if="manager">
+                    <p>先新增資料，再到週班表產生班表。</p>
+                    <button class="primary" @click="editWorker()">
+                      新增第一位員工
+                    </button>
+                    <button @click="demo">載入示範資料</button>
+                  </template>
+                </div>
+                <div v-else class="table-scroll">
+                  <table>
+                    <caption>
+                      員工可用時段與班數上限
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>姓名</th>
+                        <th>每週最多班數</th>
+                        <th>可上班別／星期</th>
+                        <th v-if="manager">管理</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="p in filteredWorkers">
+                        <th>{{p.name}}</th>
+                        <td>{{p.max}}</td>
+                        <td>
+                          {{manager?p.types.join('、'):'依保存需求'}}
+                          <br />
+                          {{p.days.map(d=>weekdays[d]).join('、')}}
+                        </td>
+                        <td v-if="manager">
+                          <button
+                            @click="editWorker(p.index)"
+                            :aria-label="'編輯員工 '+p.name"
+                          >
+                            編輯
+                          </button>
+                          <button
+                            @click="workspace.workers.splice(p.index,1)"
+                            :aria-label="'刪除員工 '+p.name"
+                          >
+                            刪除
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p v-if="workspace.workers.length&&!filteredWorkers.length">
+                  找不到符合的員工，請調整搜尋文字。
+                </p>
+                <form v-if="manager&&workerForm" @submit.prevent="submitWorker">
+                  <h3>員工資料</h3>
+                  <label>
+                    姓名
+                    <input v-model="workerForm.name" required maxlength="80" />
+                  </label>
+                  <label>
+                    每週最多班數
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      v-model.number="workerForm.max"
+                      required
+                    />
+                  </label>
+                  <fieldset>
+                    <legend>可上班的班別</legend>
+                    <label class="check" v-for="t in workspace.types">
+                      <input
+                        type="checkbox"
+                        :value="t.name"
+                        v-model="workerForm.types"
+                      />
+                      {{t.name}}
+                    </label>
+                  </fieldset>
+                  <fieldset>
+                    <legend>可上班的星期</legend>
+                    <label class="check" v-for="(day,i) in weekdays">
+                      <input
+                        type="checkbox"
+                        :value="i"
+                        v-model="workerForm.days"
+                      />
+                      星期{{day}}
+                    </label>
+                  </fieldset>
+                  <button class="primary">儲存員工</button>
+                  <button type="button" @click="workerForm=null">取消</button>
+                </form>
+              </section>
+              <section v-if="page==='types'" class="card">
+                <div class="section-head">
+                  <h2>班別設定</h2>
+                  <button v-if="manager" @click="editType()">新增班別</button>
+                </div>
+                <div v-if="!workspace.types.length" class="empty">
+                  <h3>{{manager?'還沒有班別':'管理者尚未建立班表'}}</h3>
+                  <template v-if="manager">
+                    <p>先新增資料，再到週班表產生班表。</p>
+                    <button class="primary" @click="editType()">
+                      新增第一個班別
+                    </button>
+                    <button @click="demo">載入示範資料</button>
+                  </template>
+                </div>
+                <div v-else class="table-scroll">
+                  <table>
+                    <caption>
+                      班別名稱、時段與標記
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>名稱</th>
+                        <th>時段</th>
+                        <th>顯示顏色</th>
+                        <th v-if="manager">管理</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(t,i) in workspace.types">
+                        <th>{{t.name}}</th>
+                        <td>{{t.time}}</td>
+                        <td>
+                          <span class="shift" :class="shiftColor(t.color)">
+                            <span class="color-chip" aria-hidden="true"></span>
+                            {{shiftColors.find(c=>c.value===t.color)?.label}}
+                          </span>
+                        </td>
+                        <td v-if="manager">
+                          <button @click="editType(i)">編輯</button>
+                          <button @click="removeType(i)">刪除</button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <form v-if="manager&&typeForm" @submit.prevent="submitType">
+                  <h3>班別資料</h3>
+                  <label>
+                    班別名稱
+                    <input v-model="typeForm.name" required maxlength="69" />
+                  </label>
+                  <label>
+                    時段
+                    <input
+                      v-model="typeForm.time"
+                      placeholder="07:00–15:00"
+                      required
+                    />
+                  </label>
+                  <fieldset class="color-picker">
+                    <legend>顯示顏色</legend>
+                    <label
+                      v-for="c in shiftColors"
+                      :key="c.value"
+                      class="color-option"
+                    >
+                      <input
+                        type="radio"
+                        name="shift-color"
+                        :value="c.value"
+                        v-model="typeForm.color"
+                        required
+                      />
+                      <span class="shift" :class="shiftColor(c.value)">
+                        <span class="color-chip" aria-hidden="true"></span
+                        >{{c.label}}
+                      </span>
+                    </label>
+                  </fieldset>
+                  <button class="primary">儲存班別</button>
+                  <button type="button" @click="typeForm=null">取消</button>
+                </form>
+              </section>
+              <section v-if="page==='demand'" class="card">
+                <div class="section-head">
+                  <h2>每週人力需求</h2>
+                  <button v-if="manager&&workspace.types.length" @click="demo">
+                    載入示範資料
+                  </button>
+                </div>
+                <div v-if="!workspace.types.length" class="empty">
+                  <h3>
+                    {{manager?'還沒有班別，請先新增班別再填寫需求':'管理者尚未建立班表'}}
+                  </h3>
+                  <template v-if="manager"
+                    ><a href="#types">新增第一個班別</a>
+                    <button @click="demo">載入示範資料</button></template
+                  >
+                </div>
+                <p v-else-if="step?.page==='demand'">
+                  {{manager?'還沒有填寫人力需求，請在下方輸入各班需要的人數。':'管理者尚未建立班表'}}
+                </p>
+                <label>
+                  週起始日期
+                  <input
+                    type="date"
+                    v-model="workspace.start"
+                    @change="workspace.demand={}"
+                    :disabled="!manager"
+                  />
+                </label>
+                <p class="muted">變更週起始日期後，請重新填寫該週需求。</p>
+                <div v-if="workspace.types.length" class="table-scroll">
+                  <table>
+                    <caption>
+                      一週各班需求人數
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>班別</th>
+                        <th v-for="day in days">{{day.slice(5)}}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="t in workspace.types">
+                        <th>{{t.name}}</th>
+                        <td v-for="day in days">
+                          <input
+                            class="demand"
+                            type="number"
+                            min="0"
+                            max="100"
+                            :aria-label="day+' '+t.name+' 需求人數'"
+                            v-model.number="workspace.demand[day+'_'+t.name]"
+                            :disabled="!manager"
+                            placeholder="0"
+                          />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </fieldset>
+          </main>
+          <footer>
+            <details>
+              <summary>關於此示範</summary>
+              <p>
+                工作資料修改後會自動儲存到伺服器
+                SQLite；產生班表後也會自動儲存結果。所有登入者共用一份工作區。求解使用
+                OR-Tools，限時 2
+                秒；每班人數須剛好等於需求，每人每天最多一班，並遵守可用班別與每週班數上限。無解或逾時不回傳部分班表。尚未涵蓋工時、休息、勞動法規與正式
+                PostgreSQL 保存，使用前須人工檢查。
+              </p>
+            </details>
+          </footer>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

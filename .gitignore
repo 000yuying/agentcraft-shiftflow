@@ -22,3 +22,9 @@ target/
 *.db-*
 /backend/storage/logs/
 /backend/storage/framework/
+
+# Postman CLI 自動下載的技能快取
+/postman/skills/
+/.postman/skills.json
+
+/backend/local-data/

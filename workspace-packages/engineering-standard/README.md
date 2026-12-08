@@ -1,5 +1,5 @@
 # AgentCraft 共用工程規範
-狀態：STD-S001 獨立維護來源；版本：0.2.1（待人工審查，尚未發布）。既有 0.1.0 規範與 PR 檢查保留。
+狀態：STD-S001 獨立維護來源；版本：0.3.0（待人工審查，尚未發布）。既有 0.1.0 規範與 PR 檢查保留。
 
 這份套件讓 PM、工程師與不同 AI Agent 使用相同規範。內容包含繁體中文寫作、任務與版控規則、五段式 PR 及發布原則。它沒有第三方套件依賴，可獨立放到 engineering-standard 工作目錄執行。
 
@@ -25,6 +25,8 @@ PR 內文是檔案內容，不解析為 shell 指令。檢查五段順序、第�
 
 ## 文件
 - [工程規範](docs/engineering.md)
+- [API 契約（OpenAPI）](docs/quality/api-contract.md)
+- [STD-S006 任務紀錄](docs/ai/STD-S006.md)
 - [版本標記規劃](docs/deployment/automatic-tags.md)
 - [本專案進度](docs/progress.md)
 

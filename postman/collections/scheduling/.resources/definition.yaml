@@ -1,0 +1,4 @@
+$kind: collection
+name: ShiftFlow 本機求解
+variables:
+  baseUrl: ''

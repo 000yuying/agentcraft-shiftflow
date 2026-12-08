@@ -1,0 +1,14 @@
+$kind: http-request
+name: 讀取共同工作區
+method: GET
+url: '{{baseUrl}}/api/workspace'
+headers:
+  Cookie: 'shiftflow_session={{sessionToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |
+      pm.test('登入者可讀工作區', () => pm.response.to.have.status(200));
+      pm.test('工作資料與結果欄位始終存在', () => {
+        pm.expect(pm.response.json()).to.have.all.keys('workspace', 'result');
+      });

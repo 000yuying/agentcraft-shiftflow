@@ -12,6 +12,32 @@ function contained(root, target) {
   }
 }
 
+async function verifyApi(root, api) {
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!object(api) || Object.keys(api).length !== 1 ||
+      !(api.none === true || (typeof api.openapi === 'string' && api.openapi.trim()))) {
+    throw new Error('API 契約宣告格式錯誤：請使用 {"openapi":"docs/api/openapi.json"} 或 {"none":true}。');
+  }
+  if (api.none === true) return;
+  if (isAbsolute(api.openapi)) throw new Error('API 契約路徑必須是專案內的相對路徑。');
+  const target = resolve(root, api.openapi);
+  contained(root, target);
+  let actual;
+  try { actual = await realpath(target); }
+  catch { throw new Error(`API 契約檔案不存在或無法存取：${api.openapi}`); }
+  contained(root, actual);
+  let body;
+  try { body = await readFile(actual, 'utf8'); }
+  catch { throw new Error(`API 契約檔案無法讀取：${api.openapi}`); }
+  let spec;
+  try { spec = JSON.parse(body); }
+  catch { throw new Error(`API 契約檔案不是有效的 JSON：${api.openapi}`); }
+  if (!object(spec) || typeof spec.openapi !== 'string' || !spec.openapi.startsWith('3.1.')) {
+    throw new Error('API 契約的 openapi 版本必須為 3.1.x。');
+  }
+  if (!object(spec.paths)) throw new Error('API 契約的 paths 必須為物件。');
+}
+
 export async function verifyStandard(root = projectRoot) {
   root = await realpath(root);
   const lock = JSON.parse(await readFile(resolve(root, 'engineering-standard.lock.json'), 'utf8'));
@@ -36,6 +62,7 @@ export async function verifyStandard(root = projectRoot) {
       throw new Error(`工程規範快照已偏離 ${lock.version}：${file}`);
     }
   }
+  if (Object.hasOwn(lock, 'api')) await verifyApi(root, lock.api);
   console.log(`工程規範引用 ${lock.version}：一致。`);
 }
 

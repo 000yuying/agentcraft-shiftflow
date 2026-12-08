@@ -1,0 +1,95 @@
+:root {
+  color-scheme: light;
+  --ac-primary: #2541d6;
+  --ac-on-primary: #ffffff;
+  --ac-bg: #ffffff;
+  --ac-surface: #f6f7f9;
+  --ac-border: #d9dde3;
+  --ac-border-strong: #7d858f;
+  --ac-text: #1f2329;
+  --ac-muted: #59626e;
+  --ac-success: #1b7a4b;
+  --ac-warning: #8a5a00;
+  --ac-danger: #c42b2b;
+  --ac-danger-bg: #fff0f0;
+  --ac-info: #1f6ab0;
+  --ac-early-bg: #eef1ff;
+  --ac-mid-bg: #eaf6ef;
+  --ac-late: #6d28d9;
+  --ac-late-bg: #f3edff;
+  --ac-font: "Taipei Sans TC", "Noto Sans TC", "PingFang TC",
+    "Microsoft JhengHei", system-ui, sans-serif;
+  --ac-f12: 12px;
+  --ac-f14: 14px;
+  --ac-f16: 16px;
+  --ac-f20: 20px;
+  --ac-f24: 24px;
+  --ac-f32: 32px;
+  --ac-s1: 4px;
+  --ac-s2: 8px;
+  --ac-s3: 12px;
+  --ac-s4: 16px;
+  --ac-s6: 24px;
+  --ac-s8: 32px;
+  --ac-s12: 48px;
+  --ac-s16: 64px;
+  --ac-r1: 4px;
+  --ac-r2: 8px;
+  --ac-r3: 12px;
+  --ac-line: 1px;
+  --ac-sr-margin: -1px;
+  --ac-focus: 2px;
+  --ac-touch: 44px;
+  --ac-sidebar: 240px;
+  --ac-calendar: 880px;
+  --ac-login: 440px;
+  --ac-input: 80px;
+  --ac-shadow1: 0 2px 8px #1f232908;
+  --ac-shadow2: 0 8px 24px #1f232914;
+  --ac-hover: 0.88;
+  --ac-disabled: 0.55;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ac-primary: #8ea2ff;
+  --ac-on-primary: #121418;
+  --ac-bg: #121418;
+  --ac-surface: #1c1f24;
+  --ac-border: #343a42;
+  --ac-border-strong: #6b737d;
+  --ac-text: #e8eaed;
+  --ac-muted: #a3abb5;
+  --ac-success: #4cc38a;
+  --ac-warning: #e8ac4a;
+  --ac-danger: #ff7b72;
+  --ac-danger-bg: #391e24;
+  --ac-info: #6cb6ff;
+  --ac-early-bg: #232d50;
+  --ac-mid-bg: #17382b;
+  --ac-late: #c4b5fd;
+  --ac-late-bg: #312448;
+}
+:root {
+  --ac-name: 112px;
+  --ac-week: 104px;
+  --ac-mobile-name: 88px;
+  --ac-mobile-week: 104px;
+  --ac-mobile-calendar: 528px;
+  --ac-tablet-sidebar: 144px;
+  --ac-search: 160px;
+  --ac-demand-small: 60px;
+  --ac-overlay: #1f232980;
+}
+
+:root {
+  --ac-amber: #805000;
+  --ac-amber-bg: #fff3d6;
+  --ac-rose: #a32955;
+  --ac-rose-bg: #ffeaf1;
+}
+:root[data-theme="dark"] {
+  --ac-amber: #ffd080;
+  --ac-amber-bg: #403019;
+  --ac-rose: #ffadc8;
+  --ac-rose-bg: #451e30;
+}
