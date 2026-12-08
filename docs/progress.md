@@ -80,3 +80,9 @@ Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；coll
 後端 55 通過、1 項既有 PostgreSQL 連線遭沙箱禁止；前端 14 通過（含色票 AA），示範真實求解 42 人次；Postman lint 三請求 0 錯誤／警告、規範引用測試 11 通過、兩項規範檢查與 Vue 樣板通過。瀏覽器以既有 Chromium 啟動遭沙箱拒絕，驗收腳本已更新但尚未完成實際旅程／axe／人工驗收；沙箱外重試請求未能送出。Portal 更新同樣受範圍及核准請求失敗限制，待派工者同步。未推送、合併、開 PR 或發布；完整證據與限制見 [第六輪紀錄](ai/SHIFT-S005.md)。
 
 第六輪本地提交：git add 建立共用 index.lock 遭沙箱拒絕；提權請求回覆 approval request failed，未進入 commit。修改完整保留未暫存，待派工者於允許寫入 Git 的環境完成本地提交。
+
+## SHIFT-S006 本機環境埠號（2026-12-08）
+
+分支 feat/SHIFT-S006-local-port，起點 2926621。新增無相依的 APP_PORT 設定與 Python 啟動腳本，預設 8110、程序環境優先於 backend/.env；Origin 僅限設定埠號 loopback 且同來源，保留 CSRF。驗收 URL 共用 Python 設定，移除 Postman／Docker／HTTP 請求舊埠號。README、範例環境檔與契約同步。
+
+後端 68 通過、1 項既有 PostgreSQL 連線遭沙箱禁止；前端 17 通過、spike 3 通過、規範測試 11 通過、兩項規範檢查及 Postman lint 通過。預設與自訂埠實際監聽均遭沙箱拒絕；Playwright 未安裝、Docker socket 遭拒；提權請求未能送出。前端未提供 build／型別檢查腳本，未將其列為通過。Portal 全域同步及提交結果見 [SHIFT-S006 交接](ai/SHIFT-S006.md)。未推送、合併、開 PR 或發布。

@@ -1,5 +1,6 @@
 // 僅使用獨立測試資料庫：此流程會清空並取代共用工作區。
 import assert from "node:assert/strict";
+import { acceptanceBaseUrl } from "./local-config.mjs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
 );
@@ -15,7 +16,7 @@ for (const key of [
   "SHIFTFLOW_VIEWER_PASSWORD",
 ])
   assert.ok(process.env[key], `缺少 ${key}`);
-const base = process.env.SHIFTFLOW_BASE_URL || "http://127.0.0.1:8015";
+const base = acceptanceBaseUrl();
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.SHIFTFLOW_CHROMIUM_EXECUTABLE

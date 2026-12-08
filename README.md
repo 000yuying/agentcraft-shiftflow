@@ -1,5 +1,24 @@
 # shiftflow
 
+## SHIFT-S006 本機啟動（STD-S008）
+
+使用已安裝鎖定套件的既有 Python venv；先啟用該環境，再從 Repo 根目錄執行：
+
+```sh
+cp backend/.env.example backend/.env
+# 編輯 backend/.env 的 APP_PORT，再啟動
+python backend/scripts/serve.py
+```
+
+`APP_PORT` 預設為 **8110**；沒有環境檔也可啟動。程序環境變數優先於 `backend/.env`，例如 `APP_PORT=9234 python backend/scripts/serve.py`，供 Infrastructure local:up 傳入。環境檔的 APP_PORT 支援整數、單／雙引號、行尾註解及 `export`；不執行 shell 展開。空值、非整數或超出 1–65535 會明確失敗。此讀取器僅讀 APP_PORT；DATABASE_URL 仍依既有方式由程序環境提供。
+
+服務僅綁定 `127.0.0.1`，登入、文件與 OpenAPI 分別為目前來源的 `/login`、`/docs`、`/openapi.json`。可執行 `(cd backend && python -m app.local_config)` 取得實際 base URL。Origin 僅接受設定埠號的 `http://127.0.0.1`／`http://localhost`，且必須與請求來源完全相同；原有 CSRF token 保留。啟動後修改 APP_PORT 必須重啟。前後端同一入口，不使用 API_PORT。
+
+驗收腳本未指定 `SHIFTFLOW_BASE_URL` 時，透過同一 Python 設定模組從 APP_PORT 推算；優先使用已啟用的 `VIRTUAL_ENV`，其次 `backend/.venv`，最後 PATH 的 `python3`。明確指定 SHIFTFLOW_BASE_URL 可指向獨立測試服務。Postman 的 baseUrl 與 HTTP 用戶端變數亦請使用設定模組輸出的 URL，不另存埠號。`.env`／`.env.local` 受 Git 忽略，不提交。
+
+Dockerfile 同樣使用此啟動程式，需以環境傳入 APP_PORT；維持本機 loopback 綁定，不提供容器埠映射或公開部署保證。
+
+
 本專案用途與 Agent 協作開發紀錄見 docs/ai/SHIFT-S002.md。既有私人 Repository、任務編號與 spikes 試作保留；產品尚未完成。
 
 目前採用方向：FastAPI 0.165.1、SQLAlchemy 2.1.10、OR-Tools 9.15.6755、Alembic 1.20.1、psycopg 3.3.9、Python 3.12.8、PostgreSQL 18.3。實際初始化位於 backend/；[決策及驗證](docs/adr/framework-initialization.md)列出成功項目與限制。舊候選說明屬歷史，已由本次人工指定取代。
@@ -11,7 +30,7 @@ SHIFT-S003 已新增可執行的 [本機排班 CLI](backend/README.md)：輸入�
 
 ## SHIFT-S003 Vue 排班工作台（2026-12-06）
 
-本輪將既有 OR-Tools 核心接上 Vue 3.5.47 操作頁及同來源 POST /api/schedules/solve；不依賴產品資料庫。先在 frontend 執行 npm ci，再在 backend 的既有 Python 隔離環境執行 `uvicorn app.main:app --host 127.0.0.1 --port 8015`，開啟 http://127.0.0.1:8015/，無須帳號。每行輸入班別識別、日期、需求人數，以及人員識別、班數上限、可用班別；按「產生班表」查看實際求解結果。可行時按「保存排班需求」，重新整理後按「載入已保存需求」重新求解。修改需求會清除過期結果；無解或非法輸入不能保存班表。
+本輪將既有 OR-Tools 核心接上 Vue 3.5.47 操作頁及同來源 POST /api/schedules/solve；不依賴產品資料庫。先在 frontend 執行 npm ci，再在 backend 的既有 Python 隔離環境執行 `python scripts/serve.py`，開啟 http://127.0.0.1:8110/，無須帳號。每行輸入班別識別、日期、需求人數，以及人員識別、班數上限、可用班別；按「產生班表」查看實際求解結果。可行時按「保存排班需求」，重新整理後按「載入已保存需求」重新求解。修改需求會清除過期結果；無解或非法輸入不能保存班表。
 
 需求存在此來源瀏覽器 localStorage，不是 PostgreSQL 正式班表。前端 Vue 由鎖定本機 npm 套件提供，無外部 CDN。API 拒絕超過 128 KiB 或跨來源輸入，求解限時沿用兩秒；僅綁定 loopback 使用，不提供公開服務或正式多人權限。
 
@@ -24,7 +43,7 @@ SHIFT-S003 已新增可執行的 [本機排班 CLI](backend/README.md)：輸入�
 在 Repo 根目錄，以已啟用且備有既有套件的 Python 隔離環境執行一行啟動指令：
 
 ```sh
-(cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8015)
+(cd backend && python scripts/serve.py)
 ```
 
 建立帳號（同一環境；互動式輸入自己的帳號、角色及兩次不回顯密碼）：
@@ -43,7 +62,7 @@ SHIFT-S003 已新增可執行的 [本機排班 CLI](backend/README.md)：輸入�
 
 未設定 `SHIFTFLOW_DEMO_PASSWORD` 時改為互動輸入兩次。程式與 Repo 不保存任何密碼；示範帳號僅供本機測試，不可用於正式環境。
 
-1. 建立自己設定的管理者與檢視者帳號，開啟 http://127.0.0.1:8015/login；未登入開啟首頁應導向登入。
+1. 建立自己設定的管理者與檢視者帳號，開啟 http://127.0.0.1:8110/login；未登入開啟首頁應導向登入。
 2. 輸入錯誤密碼確認通用錯誤；同一「帳號＋IP」在 60 秒固定視窗內五次失敗後暫停重試；其他帳號不受影響。同一 IP 另有每分鐘 20 次失敗上限。429 提示剩餘秒數並提供 Retry-After；鎖定中重試不延長期限。
 3. 管理者產生班表、保存需求；重新整理並載入需求再求解，確認既有操作可用。
 4. 登出後重新存取首頁應回登入；以檢視者登入，只能看管理者最近保存的結果，不能求解或保存。
@@ -68,6 +87,6 @@ SHIFT-S003 已新增可執行的 [本機排班 CLI](backend/README.md)：輸入�
 
 ## 本機 API 文件
 
-啟動後開啟 http://127.0.0.1:8015/docs，Swagger UI 5.36.0 使用 Repo 內靜態檔，無須 CDN。規格位於 [backend/contracts/openapi.json](backend/contracts/openapi.json)，亦可透過 http://127.0.0.1:8015/openapi.json 讀取；相對伺服器網址 `/` 讓 Try it out 呼叫目前來源。排班操作仍須先登入管理者並提供 X-CSRF-Token。
+啟動後開啟 http://127.0.0.1:8110/docs，Swagger UI 5.36.0 使用 Repo 內靜態檔，無須 CDN。規格位於 [backend/contracts/openapi.json](backend/contracts/openapi.json)，亦可透過 http://127.0.0.1:8110/openapi.json 讀取；相對伺服器網址 `/` 讓 Try it out 呼叫目前來源。排班操作仍須先登入管理者並提供 X-CSRF-Token。
 
 正式環境須在啟動程序設定 `SHIFTFLOW_ENV=production`，此時 `/docs`、`/openapi.json` 與 Swagger 靜態路由均回 404；`/redoc` 一律停用。授權文件見 backend/static/swagger-ui/LICENSE 與 NOTICE；不包含 source map。

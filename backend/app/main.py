@@ -45,9 +45,6 @@ def vue_script():
 
 @app.post("/api/schedules/solve")
 async def solve(request: Request):
-    origin = request.headers.get("origin")
-    if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
-        return JSONResponse(status_code=403, content={"error": "僅允許同來源操作"})
     chunks = bytearray()
     async for chunk in request.stream():
         chunks.extend(chunk)

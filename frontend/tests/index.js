@@ -2,3 +2,5 @@
 import "./schedule-model.test.mjs";
 import "./login.test.mjs";
 import "./workspace.test.mjs";
+
+import './local-config.test.mjs';

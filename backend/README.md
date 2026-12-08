@@ -1,5 +1,7 @@
 # ShiftFlow 後端初始化
 
+本機啟動先複製 `.env.example` 為 `.env`、修改 `APP_PORT`，啟用既有 venv 後執行 `python scripts/serve.py`。無檔案預設 8110，程序環境優先；完整方式見根目錄 README 的 SHIFT-S006 段落。
+
 提供程式存活及 PostgreSQL 就緒檢查，供開發者在開始排班功能前確認環境。需 Python 3.12 與 PostgreSQL；資料庫必須為本專案的開發資料庫。
 
 建立隔離環境並安裝 `pip install -r requirements.lock.txt`，以程序環境提供 `DATABASE_URL`（SQLAlchemy 的 postgresql+psycopg 連線格式，不提交帳密）。在本目錄執行：
@@ -7,7 +9,7 @@
 ```sh
 alembic upgrade head
 python -m pytest -q
-uvicorn app.main:app --host 127.0.0.1 --port 8012
+python scripts/serve.py
 ```
 
 瀏覽 /health 應回應 ok；/ready 只有資料庫與 Migration 就緒才回應 ok，故障則 503，回應不包含連線細節。API 契約見 contracts/openapi.json，可重送請求見 requests.http。測試包含 PostgreSQL 交易回復，僅使用合成資料。
@@ -34,7 +36,7 @@ python -m pytest tests/test_scheduling.py -q
 
 ## SHIFT-S003 Vue 排班工作台（2026-12-06）
 
-本輪將既有 OR-Tools 核心接上 Vue 3.5.47 操作頁及同來源 POST /api/schedules/solve；不依賴產品資料庫。先在 frontend 執行 npm ci，再在 backend 的既有 Python 隔離環境執行 `uvicorn app.main:app --host 127.0.0.1 --port 8015`，開啟 http://127.0.0.1:8015/，無須帳號。每行輸入班別識別、日期、需求人數，以及人員識別、班數上限、可用班別；按「產生班表」查看實際求解結果。可行時按「保存排班需求」，重新整理後按「載入已保存需求」重新求解。修改需求會清除過期結果；無解或非法輸入不能保存班表。
+本輪將既有 OR-Tools 核心接上 Vue 3.5.47 操作頁及同來源 POST /api/schedules/solve；不依賴產品資料庫。先在 frontend 執行 npm ci，再在 backend 的既有 Python 隔離環境執行 `python scripts/serve.py`，開啟 http://127.0.0.1:8110/，無須帳號。每行輸入班別識別、日期、需求人數，以及人員識別、班數上限、可用班別；按「產生班表」查看實際求解結果。可行時按「保存排班需求」，重新整理後按「載入已保存需求」重新求解。修改需求會清除過期結果；無解或非法輸入不能保存班表。
 
 需求存在此來源瀏覽器 localStorage，不是 PostgreSQL 正式班表。前端 Vue 由鎖定本機 npm 套件提供，無外部 CDN。API 拒絕超過 128 KiB 或跨來源輸入，求解限時沿用兩秒；僅綁定 loopback 使用，不提供公開服務或正式多人權限。
 

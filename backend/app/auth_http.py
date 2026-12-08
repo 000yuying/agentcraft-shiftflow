@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse, FileResponse
 from starlette.concurrency import run_in_threadpool
 from . import auth
+from .local_config import valid_origin
 
 
 def install(app, frontend):
@@ -19,8 +20,7 @@ def install(app, frontend):
                 return RedirectResponse('/login', status_code=303) if path == '/' else JSONResponse({'error': '請先登入。'}, status_code=401)
             request.state.user = dict(user)
         if request.method not in ('GET', 'HEAD', 'OPTIONS'):
-            origin = request.headers.get('origin')
-            if origin and origin != f'{request.url.scheme}://{request.url.netloc}':
+            if not valid_origin(request):
                 return JSONResponse({'error': '僅允許同來源操作。'}, status_code=403)
             if user and not hmac.compare_digest(request.headers.get('x-csrf-token', ''), user['csrf']):
                 return JSONResponse({'error': '請重新整理後再試。'}, status_code=403)

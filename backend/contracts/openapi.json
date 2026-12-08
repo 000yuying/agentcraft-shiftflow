@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ShiftFlow 初始化介面",
-    "version": "0.1.0"
+    "version": "0.1.0",
+    "description": "本機服務由 APP_PORT 設定。寫入請求若提供 Origin，須為設定埠號的 http://127.0.0.1 或 http://localhost，並與請求來源相同；工作階段寫入仍須 CSRF token。"
   },
   "paths": {
     "/health": {
