@@ -24,6 +24,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # 後端測試會提供前端的本地 Vue 檔案，需先安裝前端依賴
+      - run: npm ci && npm test
+        working-directory: frontend
       - run: python -m pip install -r requirements.lock.txt
       - run: alembic upgrade head
       - run: python -m pytest -q
