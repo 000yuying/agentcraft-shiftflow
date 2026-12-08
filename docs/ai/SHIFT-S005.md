@@ -203,3 +203,48 @@ Portal workspace-management 全域進度未修改：本次授權僅限此 worktr
 ### 提交受阻
 
 已執行 git add 與本地 commit 指令，但建立共用 Git 中繼資料 index.lock 時遭沙箱拒絕（Operation not permitted），未進入提交。依環境規則重試提權，工具回覆 approval request failed，未能送出核准請求。修改完整保留於本 worktree，尚未暫存或產生本輪 Commit；建議提交標題為 `fix(SHIFT-S005): 顯示班別色票並統一週班表顏色與圖例`。未推送、合併或建立 PR。
+
+## 第六輪：操作流程改版（2026-12-08）
+
+起點 `5353761`，分支 `feat/SHIFT-S005-ui-redesign`，起初工作目錄乾淨。使用者已核准本輪全部需求及本地提交；不推送、不合併、不建立 PR，不加 Co-Authored-By。先前輪次的不提交限制不適用本輪。
+
+### 問題、設計與修改
+
+原本空表格看似空白頁，員工、班別與需求只在前端記憶體，需先求解成功才能保存，也無法將自訂顏色提供給檢視者。本輪採既有帳號 SQLite 的共用單一工作區，不建立另一套資料庫或空殼儲存抽象；產品 PostgreSQL 結構未修改。
+
+- `backend/app/workspace.py`：獨立驗證工作資料及轉換求解輸入。允許空白及不可行草稿，限制有效日期、100 位員工、14 種班別、98 筆當週需求、名稱／時段長度、班數與需求 0～100 整數、星期、顏色白名單及引用；拒絕未知欄位、重複名稱與無效引用。
+- `GET /api/workspace`：登入者可讀 `{workspace, result}`，尚未建立時兩者為 null。`PUT /api/workspace` 僅 manager，以 `{workspace, generate?: boolean}` 保存；預設只存草稿並清除過期結果，`generate: true` 由伺服器執行真實求解並保存結果，避免接受客戶端偽造班表。無解與逾時結果也能保存，不要求草稿可行。
+- 沿用登入、Origin／CSRF、no-store 及串流讀取 128 KiB 上限。`auth.database()` 以 `CREATE TABLE IF NOT EXISTS workspace` 升級舊 SQLite；既有 schedules、帳號與工作階段不刪除，舊排班 API 仍保留。既有 schedules 不自動轉成新工作區，以免推測缺少的顏色與時段。
+- 前端修改後約 0.8 秒防抖自動儲存，寫入依序執行，寫入中再次修改會保存最新快照。顯示已儲存／儲存中／失敗重試；失敗保留畫面與未儲存標記，提供手動重試，離開文件或登出時提示。產生前先等待草稿保存；產生成功即在同次伺服器操作保存結果。
+- localStorage 僅讀取舊資料供使用者選擇匯入，伺服器已存在工作區時不提示、不覆蓋，也不再寫回舊鍵。外觀偏好仍留在瀏覽器。初次載入失敗提供重試，載入期間顯示提示；無法載入伺服器資料時停用編輯，避免將空畫面覆蓋已存資料。
+- 導覽整併成週班表、員工、班別、需求，摘要卡移到週班表。`#dashboard` 轉為 `#schedule`；只有週班表提供產生動作，移除保存班表及載入已保存資料。
+- 各頁提供空狀態、建立資料動作與示範入口，週班表依員工→班別→需求引導。完全空白的週班表提供示範按鈕；其他頁載入示範且已有資料時先確認取代。搜尋無結果也提供說明。
+- 人力不足直接列出日期、班別、需求／可用／缺額；無解引導至員工或需求頁調整。檢視者無編輯、示範與產生動作，空狀態顯示「管理者尚未建立班表」，從同一工作區取得姓名、色彩、時段、結果及圖例。
+- 保留第五輪五色色票、原生 radio、班表圖例、深淺色 token 與鍵盤抽屜。README 更新目前流程；OpenAPI 新增工作區契約，Postman 新增工作區讀寫請求。
+
+### 實際驗證
+
+使用本機既有 Python 3.12 隔離環境，未安裝套件。命令中的 python 指該環境。
+
+- `cd backend && DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5440/postgres python -m pytest -q --tb=line`：**55 通過、1 失敗**。新增 18 項工作區案例全部通過，涵蓋未登入 401、viewer 寫入 403、格式錯誤 422、過大 413、CSRF／Origin、保存讀回、viewer 同結果／色彩、草稿清除過期結果、無解結果、空白保存與舊 SQLite 自動升級不破壞 schedules。
+- 唯一失敗為既有 `test_postgresql_migration_and_transaction`，連線 127.0.0.1:5440 回報 Operation not permitted。依環境要求嘗試沙箱外重跑，工具回覆 `approval request failed`，未能送出核准。telemetry／httpx 兩項既有棄用提醒保留。
+- 契約定稿後從 backend 執行 `python -m pytest tests/test_workspace.py tests/test_api_contract.py -q --tb=line`：**21 通過**。首次在 Repo 根目錄誤用相對 tests 路徑，結束碼 4、沒有執行測試；改從 backend 執行後通過。
+- `git diff --check`：通過；人工檢視修改及新增檔案，未新增憑證、環境檔、資料庫或私人路徑；未執行專用秘密掃描工具。
+- `npm --prefix frontend test`（Node 內建 `node --test tests/`）：**14 通過、0 失敗**。新增防抖、失敗重試、寫入中修改依序保存、舊資料匯入判斷、空狀態引導；既有十組深淺色五色色票 WCAG AA 對比度測試仍通過。
+- Node 輸出 `demoWorkspace()`／`toPayload()` 至 Repo 外暫存，Python `Workspace.payload()` 比對完全一致；真實 OR-Tools 結果 **feasible、42 人次**。
+- `node --check frontend/app.js`、`node --check frontend/acceptance/scheduling.mjs`：通過；模型與測試由 Node 實際解析執行。以既有 Vue compiler-dom 編譯完整 #app 樣板通過，保留既有非瀏覽器 decodeEntities 提醒；不代表瀏覽器通過。
+- `postman collection lint postman/collections/scheduling`：**3 請求、0 錯誤、0 警告**。未對真實 HTTP 服務執行 Postman collection，不將 lint 視為行為測試。`postman status` 結束碼 1，既有 CLI 不支援此子命令；未更動雲端工作區或發布內容。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：通過，僅代表 0.3.0 規範一致與格式檢查。`node --test workspace-packages/engineering-standard/tests/consumer.test.mjs`：**11 通過**。
+- `node frontend/acceptance/scheduling.mjs`：缺少本 Repo 的 Playwright 套件而結束碼 1。另以本機 Portal 既有 Playwright 嘗試啟動，預設需要的 Chromium 1255 不存在；指定既有 Chromium 1228 再啟動，於 MachPort bootstrap_check_in 回報 Permission denied，瀏覽器啟動失敗；沙箱外重試亦回覆 `approval request failed`。未下載或安裝瀏覽器，未完成瀏覽器旅程、畫面、axe 或人工驗收。
+
+### 驗收重跑與限制
+
+更新 `frontend/acceptance/scheduling.mjs`：空工作區→逐頁空狀態→示範→產生→重新整理保留→員工改名自動儲存並重載→色票方向鍵／改玫瑰色→重新產生→另一個 viewer 瀏覽器看到同班表及色彩→需求改為不足後顯示白話引導。保留三種寬度、深淺色、水平溢出與 pageerror 斷言。重跑方式及環境變數見 README，腳本會重設工作區，必須用獨立測試服務並明確設定 `SHIFTFLOW_ACCEPT_RESET=1`。
+
+仍為共用單一工作區，沒有多租戶、排班版本歷程或多人編輯衝突合併，後完成的寫入為準。未提供人工調班、工時／休息／勞動法規檢查或正式 PostgreSQL 工作區保存。新工作區可持久保存草稿及顏色，不代表正式產品驗收完成。
+
+Portal 全域進度索引位於可寫範圍外；已準備僅更新既有 ShiftFlow 摘要的腳本並嘗試提權執行，工具回覆 `approval request failed`，未修改全域 state.json 或產生總表。請派工者依本段同步全域索引並執行 progress.mjs／portfolio.mjs --check。本輪未推送、合併、建立 PR 或發布。
+
+### 本輪提交結果
+
+已嘗試 `git add` 本輪明確檔案清單，建立共用 Git 中繼資料 `index.lock` 時回報 Operation not permitted。依環境規則提權重試，工具回覆 `approval request failed`，未能送出核准請求；未進入 commit、未產生新 SHA，全部修改保留且未暫存。建議提交標題：`feat(SHIFT-S005): 新增工作區自動儲存並整併排班操作流程`。派工者可在允許寫入共用 Git 的環境檢閱差異後完成本地提交。

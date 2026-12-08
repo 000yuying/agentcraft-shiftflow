@@ -11,7 +11,7 @@ def install(app, frontend):
     @app.middleware('http')
     async def protect(request: Request, call_next):
         path = request.url.path
-        protected = path == '/' or path.startswith('/api/schedules') or path in ('/api/auth/me', '/api/auth/logout')
+        protected = path == '/' or (path.startswith('/api/schedules') or path == '/api/workspace') or path in ('/api/auth/me', '/api/auth/logout')
         user = None
         if protected:
             user = await run_in_threadpool(auth.session, request.cookies.get(auth.COOKIE, ''))
@@ -24,7 +24,7 @@ def install(app, frontend):
                 return JSONResponse({'error': '僅允許同來源操作。'}, status_code=403)
             if user and not hmac.compare_digest(request.headers.get('x-csrf-token', ''), user['csrf']):
                 return JSONResponse({'error': '請重新整理後再試。'}, status_code=403)
-            if path.startswith('/api/schedules') and user and user['role'] != 'manager':
+            if (path.startswith('/api/schedules') or path == '/api/workspace') and user and user['role'] != 'manager':
                 return JSONResponse({'error': '需要排班管理者權限。'}, status_code=403)
         response = await call_next(request)
         if protected or path == '/login' or path.startswith('/api/auth'):

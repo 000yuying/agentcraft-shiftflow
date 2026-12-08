@@ -1,9 +1,65 @@
+// 僅使用獨立測試資料庫：此流程會清空並取代共用工作區。
+import assert from "node:assert/strict";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
 );
-import assert from "node:assert/strict";
+assert.equal(
+  process.env.SHIFTFLOW_ACCEPT_RESET,
+  "1",
+  "請在獨立測試服務設定 SHIFTFLOW_ACCEPT_RESET=1，允許重設測試工作區",
+);
+for (const key of [
+  "SHIFTFLOW_TEST_USERNAME",
+  "SHIFTFLOW_TEST_PASSWORD",
+  "SHIFTFLOW_VIEWER_USERNAME",
+  "SHIFTFLOW_VIEWER_PASSWORD",
+])
+  assert.ok(process.env[key], `缺少 ${key}`);
 const base = process.env.SHIFTFLOW_BASE_URL || "http://127.0.0.1:8015";
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.SHIFTFLOW_CHROMIUM_EXECUTABLE
+    ? { executablePath: process.env.SHIFTFLOW_CHROMIUM_EXECUTABLE }
+    : {}),
+});
+async function login(page, viewer = false) {
+  await page.goto(base + "/login");
+  await page
+    .getByLabel("帳號", { exact: true })
+    .fill(
+      process.env[
+        viewer ? "SHIFTFLOW_VIEWER_USERNAME" : "SHIFTFLOW_TEST_USERNAME"
+      ],
+    );
+  await page
+    .getByLabel("密碼", { exact: true })
+    .fill(
+      process.env[
+        viewer ? "SHIFTFLOW_VIEWER_PASSWORD" : "SHIFTFLOW_TEST_PASSWORD"
+      ],
+    );
+  await page.getByRole("button", { name: "登入", exact: true }).click();
+  await page.waitForURL(base + "/");
+  await page
+    .getByRole("heading", { name: /週班表/ })
+    .first()
+    .waitFor();
+}
+async function stored(page) {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("[role=status]")].some(
+      (n) => n.textContent === "已儲存",
+    ),
+  );
+}
+async function noOverflow(page) {
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    "整頁不應水平溢出",
+  );
+}
 try {
   for (const viewport of [
     { width: 1440, height: 1000 },
@@ -14,114 +70,160 @@ try {
       page = await context.newPage(),
       errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(base);
-    await page
-      .getByLabel("帳號", { exact: true })
-      .fill(process.env.SHIFTFLOW_TEST_USERNAME);
-    await page
-      .getByLabel("密碼", { exact: true })
-      .fill(process.env.SHIFTFLOW_TEST_PASSWORD);
-    await page.getByRole("button", { name: "登入", exact: true }).click();
-    await page.waitForURL(base + "/");
+    await login(page);
+    // 測試服務的工作區歸零，不刪除帳號或既有 schedules。
+    assert.equal(
+      await page.evaluate(async () => {
+        const me = await (await fetch("/api/auth/me")).json();
+        return (
+          await fetch("/api/workspace", {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": me.csrf,
+            },
+            body: JSON.stringify({
+              workspace: {
+                start: "2026-12-07",
+                workers: [],
+                types: [],
+                demand: {},
+              },
+            }),
+          })
+        ).status;
+      }),
+      200,
+    );
+    // 工作區由 API 歸零後重新載入，避免沿用登入時已載入的舊資料。
+    await page.reload();
     await page.goto(base + "/#dashboard");
+    await page.waitForURL(base + "/#schedule");
+    await page
+      .getByRole("heading", { name: "還沒有員工", exact: true })
+      .waitFor();
+    for (const [route, text] of [
+      ["workers", "還沒有員工"],
+      ["types", "還沒有班別"],
+      ["demand", "還沒有班別，請先新增班別再填寫需求"],
+    ]) {
+      await page.goto(base + "/#" + route);
+      await page.getByRole("heading", { name: text, exact: true }).waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "產生班表", exact: true })
+          .count(),
+        0,
+      );
+      await noOverflow(page);
+    }
+    await page.goto(base + "/#schedule");
     await page
       .getByRole("button", { name: "載入示範資料", exact: true })
       .click();
+    await stored(page);
     await page.getByRole("button", { name: "產生班表", exact: true }).click();
-    await page.goto(base + "/#schedule");
-    await page.locator(".calendar tbody tr").first().waitFor();
+    await page.getByText("班表已產生並自動儲存。", { exact: true }).waitFor();
     assert.equal(await page.locator(".calendar tbody tr").count(), 12);
-    assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      `${viewport.width}px：週班表 不應有整頁水平溢出`,
-    );
-    assert.ok((await page.locator(".calendar .shift").count()) > 0);
-    assert.equal(await page.locator('.legend .color-chip').count(), 3);
-    assert.match(await page.locator('.legend').textContent(), /早班 · 07:00–15:00/);
-    for (const dark of [false, true]) {
-      await page.evaluate((dark) => document.documentElement.dataset.theme = dark ? "dark" : "light", dark);
-      const colors = await page.locator('.calendar .shift').evaluateAll((nodes) =>
-        Object.fromEntries(nodes.map((node) => [node.textContent.trim(), getComputedStyle(node).backgroundColor])));
-      assert.equal(new Set(Object.values(colors)).size, 3);
-      assert.ok(Object.values(colors).every((c) => c !== 'rgba(0, 0, 0, 0)'));
-    }
-    const name = await page.locator(".calendar tbody th").first().textContent();
-    await page.getByLabel("搜尋員工", { exact: true }).fill(name.trim());
-    assert.equal(await page.locator(".calendar tbody tr").count(), 1);
-    await page.getByLabel("搜尋員工", { exact: true }).fill("");
-    await page.goto(base + "/#dashboard");
-    await page
-      .getByRole("heading", { name: "每日人力", exact: true })
-      .waitFor();
-    assert.equal(await page.locator(".calendar").count(), 0);
-    assert.equal(await page.locator(".workloads li").count(), 12);
-    assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      `${viewport.width}px：儀表板 不應有整頁水平溢出`,
-    );
-    await page.getByRole("link", { name: "查看完整週班表" }).click();
-    if (viewport.width < 640) {
-      await page.getByRole("button", { name: "切換導覽選單" }).click();
-      assert.equal(
-        await page.evaluate(() =>
-          document.querySelector("aside").contains(document.activeElement),
-        ),
-        true,
-      );
-      await page.keyboard.press("Escape");
-      assert.equal(await page.locator("aside.open").count(), 0);
-    } else {
-      assert.equal(await page.locator("aside").isVisible(), true);
-    }
-    await page.getByRole("button", { name: "保存班表", exact: true }).click();
-    await page.getByText("班表與工作資料已保存。", { exact: true }).waitFor();
     await page.reload();
     await page.locator(".calendar tbody tr").first().waitFor();
     assert.equal(await page.locator(".calendar tbody tr").count(), 12);
+    assert.equal(
+      await page.getByRole("button", { name: "保存班表", exact: true }).count(),
+      0,
+    );
+    await noOverflow(page);
+    await page.goto(base + "/#workers");
+    await page
+      .getByRole("button", { name: "編輯員工 林沐晴", exact: true })
+      .click();
+    await page.getByLabel("姓名", { exact: true }).fill("測試員工甲");
+    await page.getByRole("button", { name: "儲存員工", exact: true }).click();
+    await stored(page);
+    await page.reload();
+    await page
+      .getByRole("rowheader", { name: "測試員工甲", exact: true })
+      .waitFor();
     await page.goto(base + "/#types");
-    await page.getByRole('button', { name: '編輯', exact: true }).first().click();
-    assert.equal(await page.getByRole('radio').count(), 5);
-    const blue = page.getByRole('radio', { name: '藍色', exact: true });
-    await blue.focus();
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await page.getByRole('radio', { name: '綠色', exact: true }).isChecked(), true);
-    await page.getByRole('radio', { name: '玫瑰色', exact: true }).check();
-    await page.getByRole('button', { name: '儲存班別', exact: true }).click();
-    assert.equal(await page.locator('tbody .shift-rose').count(), 1);
-    await page.getByRole('button', { name: '產生班表', exact: true }).click();
+    await page
+      .getByRole("button", { name: "編輯", exact: true })
+      .first()
+      .click();
+    assert.equal(await page.getByRole("radio").count(), 5);
+    await page.getByRole("radio", { name: "藍色", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    assert.ok(
+      await page.getByRole("radio", { name: "綠色", exact: true }).isChecked(),
+    );
+    await page.getByRole("radio", { name: "玫瑰色", exact: true }).check();
+    await page.getByRole("button", { name: "儲存班別", exact: true }).click();
+    await stored(page);
     await page.goto(base + "/#schedule");
-    await page.locator('.calendar .shift-rose').first().waitFor();
-    assert.match(await page.locator('.legend .shift-rose').textContent(), /早班/);
+    await page.getByRole("button", { name: "產生班表", exact: true }).click();
+    await page.locator(".calendar .shift-rose").first().waitFor();
+    for (const dark of [false, true]) {
+      await page.evaluate(
+        (dark) =>
+          (document.documentElement.dataset.theme = dark ? "dark" : "light"),
+        dark,
+      );
+      const colors = await page
+        .locator(".calendar .shift")
+        .evaluateAll((nodes) =>
+          Object.fromEntries(
+            nodes.map((n) => [
+              n.textContent.trim(),
+              getComputedStyle(n).backgroundColor,
+            ]),
+          ),
+        );
+      assert.equal(new Set(Object.values(colors)).size, 3);
+      assert.ok(Object.values(colors).every((c) => c !== "rgba(0, 0, 0, 0)"));
+    }
+    const viewerContext = await browser.newContext({ viewport }),
+      viewer = await viewerContext.newPage();
+    viewer.on("pageerror", (e) => errors.push(e.message));
+    await login(viewer, true);
+    await viewer.locator(".calendar .shift-rose").first().waitFor();
+    assert.equal(await viewer.locator(".calendar tbody tr").count(), 12);
+    assert.match(
+      await viewer.locator(".legend .shift-rose").textContent(),
+      /早班 · 07:00–15:00/,
+    );
+    for (const name of ["產生班表", "載入示範資料", "保存班表"])
+      assert.equal(
+        await viewer.getByRole("button", { name, exact: true }).count(),
+        0,
+      );
+    await noOverflow(viewer);
+    await viewerContext.close();
     await page.goto(base + "/#demand");
     await page
       .getByLabel("2026-12-07 早班 需求人數", { exact: true })
       .fill("13");
+    await stored(page);
+    await page.goto(base + "/#schedule");
     await page.getByRole("button", { name: "產生班表", exact: true }).click();
     await page.getByRole("alert").waitFor();
-    await page.goto(base + "/#schedule");
-    await page.getByText("可能原因", { exact: true }).waitFor();
     await page.getByText(/需求 13 人，可用 12 人，缺 1 人/).waitFor();
-    assert.equal(
-      await page
-        .getByRole("button", { name: "保存班表", exact: true })
-        .isDisabled(),
-      true,
-    );
     assert.equal(await page.locator(".calendar").count(), 0);
-    assert.equal(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > innerWidth,
-      ),
-      false,
-    );
+    await noOverflow(page);
+    if (viewport.width < 640) {
+      await page.getByRole("button", { name: "切換導覽選單" }).click();
+      assert.ok(
+        await page.evaluate(() =>
+          document.querySelector("aside").contains(document.activeElement),
+        ),
+      );
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("aside.open").count(), 0);
+    }
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log("桌機、平板與手機排班流程通過。");
+  console.log(
+    "桌機、平板與手機：空狀態、自動保存、重新載入、色票、檢視者與無解引導通過。",
+  );
 } finally {
   await browser.close();
 }

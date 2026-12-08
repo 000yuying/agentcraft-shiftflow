@@ -125,3 +125,32 @@ if os.environ.get("SHIFTFLOW_ENV", "development").strip().lower() != "production
             swagger_favicon_url="/docs/assets/favicon-32x32.png",
             swagger_ui_parameters={"validatorUrl": None},
         )
+
+
+@app.get('/api/workspace')
+def read_workspace():
+    import json
+    with database() as db:
+        row = db.execute('SELECT data, result FROM workspace WHERE id=1').fetchone()
+    return {'workspace': json.loads(row['data']), 'result': json.loads(row['result']) if row['result'] else None} if row else {'workspace': None, 'result': None}
+
+
+@app.put('/api/workspace')
+async def write_workspace(request: Request):
+    import json
+    from .workspace import WorkspaceWrite
+    chunks = bytearray()
+    async for chunk in request.stream():
+        chunks.extend(chunk)
+        if len(chunks) > 128 * 1024:
+            return JSONResponse(status_code=413, content={'error': '輸入超過 128 KiB'})
+    try:
+        value = WorkspaceWrite.model_validate_json(chunks)
+        workspace = value.workspace.model_dump()
+        result = await run_in_threadpool(solve_schedule, value.workspace.payload()) if value.generate else None
+    except (ValueError, UnicodeDecodeError, OverflowError):
+        return JSONResponse(status_code=422, content={'error': '工作資料格式不正確，請檢查員工、班別、需求與日期。'})
+    with database() as db:
+        db.execute('INSERT OR REPLACE INTO workspace VALUES (1,?,?)',
+                   (json.dumps(workspace), json.dumps(result) if result else None))
+    return {'workspace': workspace, 'result': result}

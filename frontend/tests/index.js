@@ -1,3 +1,4 @@
 // Node 25 對目錄入口使用 index.js，再載入內建測試案例。
-import './schedule-model.test.mjs';
-import './login.test.mjs';
+import "./schedule-model.test.mjs";
+import "./login.test.mjs";
+import "./workspace.test.mjs";

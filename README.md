@@ -55,7 +55,15 @@ SHIFT-S003 已新增可執行的 [本機排班 CLI](backend/README.md)：輸入�
 
 ## SHIFT-S005 週班表介面
 
-登入管理者後按「載入示範資料」，再按「產生班表」，即可查看 2026-12-07 起的 12 人週班表。透過員工、班別、需求導覽調整資料；任何變更都會清除舊結果。可行時按「保存班表」，重新整理會還原本機工作資料並重新求解，也可按「載入已保存資料」。檢視者僅查看伺服器最近保存班表。外觀按鈕可切換深淺色；求解與保存限制見頁尾「關於此示範」。不需建置或下載新套件。
+選單包含「週班表、員工、班別、需求」。管理者可依空狀態提示建立資料，或在空白週班表按「載入示範資料」，再按「產生班表」查看 12 人週班表。摘要與人力不足說明集中在週班表；舊 `#dashboard` 網址會導向週班表。
+
+員工、班別（含顏色）、需求與週起始日修改後約 0.8 秒自動儲存到伺服器 SQLite，不必先產生班表。頂端顯示「已儲存／儲存中…／儲存失敗，重試」；失敗時保留畫面資料，可按「重試儲存」，有未儲存修改時離開或登出會提示。重新整理、換瀏覽器或登入另一個帳號會讀到共用工作區；檢視者唯讀，能看到相同結果、色彩與圖例。修改工作資料會清除過期結果，請回週班表重新產生；產生結果會自動儲存，無須另按保存。
+
+示範資料會取代目前工作資料，有資料時會先確認。首次伺服器尚未建立工作區，而目前瀏覽器有舊 `shiftflow-workspace-v2` 時，會詢問是否匯入；未同意不會自動覆蓋。localStorage 不再是工作資料來源，外觀偏好仍留在瀏覽器。所有登入者共用一份工作區，同時編輯以最後完成的寫入為準；這仍是本機示範，未提供多租戶隔離、版本歷程或多人衝突合併。
+
+工作區 API：`GET /api/workspace` 供登入者讀取；管理者以 `PUT /api/workspace` 傳送 `{workspace, generate?: boolean}`，預設保存草稿，`generate: true` 由伺服器求解並一併保存結果。兩者回傳 `{workspace, result}`；尚未建立時皆為 null。沿用 CSRF、同來源與 128 KiB 限制，最多 100 位員工、14 種班別及 98 筆當週需求。資料位於既有帳號 SQLite 的新 workspace 資料表，啟動存取時自動建立，既有 schedules 保留。
+
+瀏覽器驗收使用獨立測試服務與資料庫，因腳本會重設工作區：設定 `SHIFTFLOW_ACCEPT_RESET=1`、`SHIFTFLOW_BASE_URL`、`SHIFTFLOW_TEST_USERNAME`／`SHIFTFLOW_TEST_PASSWORD`（manager）與 `SHIFTFLOW_VIEWER_USERNAME`／`SHIFTFLOW_VIEWER_PASSWORD` 後執行 `node frontend/acceptance/scheduling.mjs`。可用 `PLAYWRIGHT_MODULE` 指向既有 Playwright 模組，`SHIFTFLOW_CHROMIUM_EXECUTABLE` 指向既有 Chromium 執行檔；帳密由程序環境提供，不寫入 Repo。腳本涵蓋桌機／平板／手機的空狀態、示範、產生、自動儲存、重新載入、檢視者同色、無解引導與水平溢出。
 
 
 ## 本機 API 文件

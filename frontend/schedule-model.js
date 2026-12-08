@@ -10,7 +10,9 @@ export const shiftColors = [
 ];
 // 未知顏色僅在顯示時退回藍色，輸入驗證仍拒絕未知值。
 export function shiftColor(value) {
-  return `shift-${shiftColors.find((c) => c.value === value)?.value || "early"}`;
+  return `shift-${
+    shiftColors.find((c) => c.value === value)?.value || "early"
+  }`;
 }
 // 依班別名稱對應顏色，不依名稱含義或排列順序推斷。
 export function colorForType(types, name) {
@@ -240,4 +242,74 @@ export function workloads(payload, result) {
       (a, b) =>
         b.assigned - a.assigned || a.name.localeCompare(b.name, "zh-Hant"),
     );
+}
+
+// 找出建立班表前的下一步；空工作區也可先保存。
+export function workspaceStep(w) {
+  if (!w.workers.length)
+    return { page: "workers", text: "還沒有員工", action: "新增第一位員工" };
+  if (!w.types.length)
+    return { page: "types", text: "還沒有班別", action: "新增第一個班別" };
+  if (!Object.values(w.demand).some((n) => n > 0))
+    return { page: "demand", text: "還沒有填寫人力需求", action: "填寫需求" };
+  return null;
+}
+
+// 僅伺服器未建立工作區時提供舊資料匯入選項。
+export function legacyWorkspace(server, raw) {
+  if (server !== null || !raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    toPayload(value);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+// 合併連續修改並依序寫入，失敗保留最新快照供手動重試。
+export function createAutosave(send, changed, delay = 800) {
+  let version = 0,
+    saved = 0,
+    latest,
+    timer,
+    running;
+  const dirty = () => saved !== version;
+  async function flush() {
+    clearTimeout(timer);
+    if (running) {
+      await running;
+      return dirty() ? flush() : true;
+    }
+    if (!dirty()) return true;
+    const current = version,
+      snapshot = latest;
+    changed("儲存中…");
+    running = (async () => {
+      try {
+        await send(snapshot);
+        saved = current;
+        return true;
+      } catch {
+        changed("儲存失敗，重試");
+        return false;
+      }
+    })();
+    const ok = await running;
+    running = null;
+    if (ok && dirty()) return flush();
+    if (ok) changed("已儲存");
+    return ok;
+  }
+  return {
+    dirty,
+    flush,
+    mark(value) {
+      latest = JSON.parse(JSON.stringify(value));
+      version++;
+      clearTimeout(timer);
+      changed("儲存中…");
+      timer = setTimeout(flush, delay);
+    },
+  };
 }

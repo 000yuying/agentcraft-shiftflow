@@ -457,6 +457,118 @@
           }
         ]
       }
+    },
+    "/api/workspace": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "尚未建立時兩欄皆為 null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "summary": "讀取共用工作區與最新產生結果"
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "已保存草稿或新產生的班表；草稿修改清除過期結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色、來源或 CSRF 不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "非法需求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceWrite"
+              }
+            }
+          }
+        },
+        "summary": "保存草稿；generate=true 時由伺服器產生並保存結果（僅管理者）"
+      }
     }
   },
   "components": {
@@ -665,6 +777,160 @@
             ]
           }
         }
+      },
+      "Workspace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "workers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 69
+                  },
+                  "maxItems": 14,
+                  "uniqueItems": true
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "maxItems": 7,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "name",
+                "max",
+                "types",
+                "days"
+              ]
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 69
+                },
+                "time": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "color": {
+                  "enum": [
+                    "early",
+                    "mid",
+                    "late",
+                    "amber",
+                    "rose"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "time",
+                "color"
+              ]
+            },
+            "maxItems": 14,
+            "uniqueItems": true
+          },
+          "demand": {
+            "type": "object",
+            "maxProperties": 98,
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        "required": [
+          "start",
+          "workers",
+          "types",
+          "demand"
+        ],
+        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。"
+      },
+      "WorkspaceWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace": {
+            "$ref": "#/components/schemas/Workspace"
+          },
+          "generate": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "workspace"
+        ]
+      },
+      "WorkspaceRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Workspace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workspace",
+          "result"
+        ]
       }
     }
   },
