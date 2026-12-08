@@ -86,3 +86,7 @@ Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；coll
 分支 feat/SHIFT-S006-local-port，起點 2926621。新增無相依的 APP_PORT 設定與 Python 啟動腳本，預設 8110、程序環境優先於 backend/.env；Origin 僅限設定埠號 loopback 且同來源，保留 CSRF。驗收 URL 共用 Python 設定，移除 Postman／Docker／HTTP 請求舊埠號。README、範例環境檔與契約同步。
 
 後端 68 通過、1 項既有 PostgreSQL 連線遭沙箱禁止；前端 17 通過、spike 3 通過、規範測試 11 通過、兩項規範檢查及 Postman lint 通過。預設與自訂埠實際監聽均遭沙箱拒絕；Playwright 未安裝、Docker socket 遭拒；提權請求未能送出。前端未提供 build／型別檢查腳本，未將其列為通過。Portal 全域同步及提交結果見 [SHIFT-S006 交接](ai/SHIFT-S006.md)。未推送、合併、開 PR 或發布。
+
+## SHIFT-S007 面試作品 README（2026-12-08）
+
+依本人派工登記 SHIFT-S007，於既有獨立分支 feat/SHIFT-S007-readme 重寫作品介紹；核對求解、工作區、授權、前端、契約、啟動設定與 CI 實作。原 README 逐字保留於 docs/development-log.md，並標記歷史資訊；未改程式碼、測試、設定或套件，未產生圖片。兩項既有規範檢查與 git diff --check 通過；本輪未重跑產品測試、瀏覽器或遠端 CI。未嘗試 commit，未推送、合併或發布。Portal 全域進度超出本次 Repo 文件修改範圍及可寫範圍，未更新，留待派工者同步。詳見 [SHIFT-S007 交接](ai/SHIFT-S007.md)。
