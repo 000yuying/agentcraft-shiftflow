@@ -90,3 +90,7 @@ Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；coll
 ## SHIFT-S007 面試作品 README（2026-12-08）
 
 依本人派工登記 SHIFT-S007，於既有獨立分支 feat/SHIFT-S007-readme 重寫作品介紹；核對求解、工作區、授權、前端、契約、啟動設定與 CI 實作。原 README 逐字保留於 docs/development-log.md，並標記歷史資訊；未改程式碼、測試、設定或套件，未產生圖片。兩項既有規範檢查與 git diff --check 通過；本輪未重跑產品測試、瀏覽器或遠端 CI。未嘗試 commit，未推送、合併或發布。Portal 全域進度超出本次 Repo 文件修改範圍及可寫範圍，未更新，留待派工者同步。詳見 [SHIFT-S007 交接](ai/SHIFT-S007.md)。
+
+## SHIFT-S008 README 新手友善版（2026-12-11）
+
+README 改為「使用說明（新手友善版）」，以目前程式查證啟動指令、8110 埠號、成功訊息、路由、角色權限與登入限制；保留「為什麼做這個」與畫面截圖。SHIFT-S007 版 README 保留於開發紀錄。暫時埠 8191 實際啟動確認成功訊息後關閉；前端 17 通過、後端 67 通過／2 項 PostgreSQL 測試因未提供 DATABASE_URL 失敗、spike 與兩項規範檢查、git diff --check 通過。未修改程式，未 commit 或推送。詳見 [SHIFT-S008](ai/SHIFT-S008.md)。
