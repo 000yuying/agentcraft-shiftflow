@@ -203,12 +203,12 @@ python backend/scripts/serve.py
 
 | 要解決的問題 | 做法 | 相關檔案 |
 | --- | --- | --- |
-| 排班條件很多，人工容易漏看 | 把人力需求、可上班別、每週上限、每日最多一班寫成求解條件；最多算 2 秒，並分清楚「無解」與「時間內沒找到」 | `backend/app/scheduling.py` |
-| 不一致的資料不該進入排班 | 用 Pydantic 檢查日期、數量上限、名稱重複與班別引用，再轉成求解器的輸入 | `backend/app/workspace.py` |
-| 修改後忘記存檔 | 停止輸入約 0.8 秒後自動儲存，失敗可重試，離開前提醒；產生班表時由伺服器求解並一起保存 | `frontend/schedule-model.js`、`frontend/app.js`、`backend/app/main.py` |
-| 密碼被猜或外洩 | 密碼以加鹽的 scrypt 雜湊（不可逆的密碼轉換）保存；同帳號＋同來源 60 秒內錯 5 次暫停，同來源每分鐘最多錯 20 次 | `backend/app/auth.py` |
-| 別的網站冒用登入狀態送出修改 | 登入狀態放在 HttpOnly Cookie（網頁程式讀不到的登入憑證）；寫入時檢查角色、同來源與 CSRF token（防止跨站偽造請求的驗證碼）；輸入上限 128 KiB | `backend/app/auth_http.py`、`backend/app/main.py` |
-| API 文件和實際程式不一致 | 保存 OpenAPI 規格與 Postman 請求集合，並用測試雙向核對路由；Swagger UI 使用 Repo 內檔案，正式環境停用 | `backend/contracts/openapi.json`、`backend/tests/test_api_contract.py`、`postman/collections/scheduling` |
+| 排班條件很多，人工容易漏看 | 把人力需求、可上班別、每週上限、每日最多一班寫成求解條件；最多算 2 秒，並分清楚「無解」與「時間內沒找到」 | [`scheduling.py`](backend/app/scheduling.py) |
+| 不一致的資料不該進入排班 | 用 Pydantic 檢查日期、數量上限、名稱重複與班別引用，再轉成求解器的輸入 | [`workspace.py`](backend/app/workspace.py) |
+| 修改後忘記存檔 | 停止輸入約 0.8 秒後自動儲存，失敗可重試，離開前提醒；產生班表時由伺服器求解並一起保存 | [`schedule-model.js`](frontend/schedule-model.js)、[`app.js`](frontend/app.js)、[`main.py`](backend/app/main.py) |
+| 密碼被猜或外洩 | 密碼以加鹽的 scrypt 雜湊（不可逆的密碼轉換）保存；同帳號＋同來源 60 秒內錯 5 次暫停，同來源每分鐘最多錯 20 次 | [`auth.py`](backend/app/auth.py) |
+| 別的網站冒用登入狀態送出修改 | 登入狀態放在 HttpOnly Cookie（網頁程式讀不到的登入憑證）；寫入時檢查角色、同來源與 CSRF token（防止跨站偽造請求的驗證碼）；輸入上限 128 KiB | [`auth_http.py`](backend/app/auth_http.py)、[`main.py`](backend/app/main.py) |
+| API 文件和實際程式不一致 | 保存 OpenAPI 規格與 Postman 請求集合，並用測試雙向核對路由；Swagger UI 使用 Repo 內檔案，正式環境停用 | [`openapi.json`](backend/contracts/openapi.json)、[`test_api_contract.py`](backend/tests/test_api_contract.py)、[`scheduling`](postman/collections/scheduling) |
 
 ---
 
