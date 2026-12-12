@@ -94,3 +94,7 @@ Postman 實際結果：collection lint 一個請求、0 錯誤／0 警告；coll
 ## SHIFT-S008 README 新手友善版（2026-12-11）
 
 README 改為「使用說明（新手友善版）」，以目前程式查證啟動指令、8110 埠號、成功訊息、路由、角色權限與登入限制；保留「為什麼做這個」與畫面截圖。SHIFT-S007 版 README 保留於開發紀錄。暫時埠 8191 實際啟動確認成功訊息後關閉；前端 17 通過、後端 67 通過／2 項 PostgreSQL 測試因未提供 DATABASE_URL 失敗、spike 與兩項規範檢查、git diff --check 通過。未修改程式，未 commit 或推送。詳見 [SHIFT-S008](ai/SHIFT-S008.md)。
+
+## SHIFT-S010 登入頁帳號說明（2026-12-12）
+
+依本人派工登記 SHIFT-S010，於 feat/SHIFT-S010-login-help 補管理者帳號及重設說明；登入失敗保留帳號、清空密碼，區分帳密錯誤／請求太頻繁／伺服器無回應，沿用 role="alert" 並聚焦密碼欄。前端單元測試 18 通過，兩項規範檢查與 git diff --check 通過；專案無 typecheck／build 指令。瀏覽器／E2E、資料庫整合與截圖依模式 B 未跑，390px 與螢幕閱讀器實際驗收待規劃 AI／本人執行。未 commit、push、合併或發布；Portal 全域索引超出本輪範圍，待派工者同步。詳見 [SHIFT-S010 交接](ai/SHIFT-S010.md)。
