@@ -219,6 +219,16 @@ const workspaceApp = {
             }))
         : [],
     );
+    const printedAt = ref("");
+    async function printSchedule() {
+      if (page.value !== "schedule" || result.value?.status !== "feasible" || !rows.value.length) return;
+      printedAt.value = new Intl.DateTimeFormat("zh-TW", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date());
+      await nextTick();
+      window.print();
+    }
     const stats = computed(() => summary(payload.value, result.value));
     const missing = computed(() => diagnostics(payload.value, result.value));
     const title = computed(() =>
@@ -423,6 +433,8 @@ const workspaceApp = {
       title,
       rows,
       stats,
+      printedAt,
+      printSchedule,
       missing,
       demo,
       solve,
