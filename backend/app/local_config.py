@@ -30,6 +30,11 @@ def base_url():
     return f"http://127.0.0.1:{app_port()}"
 
 
+def public_url():
+    """對外網址（例如 https://shiftflow.<網域>）；Tunnel 後面的部署才需要設定。"""
+    return os.environ.get("SHIFTFLOW_PUBLIC_URL", "").strip().rstrip("/")
+
+
 def allowed_origins():
     port = app_port()
     return {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost")}
@@ -37,10 +42,12 @@ def allowed_origins():
 
 def valid_origin(request):
     origin = request.headers.get("origin")
-    return origin is None or (
-        origin in allowed_origins()
-        and origin == f"{request.url.scheme}://{request.url.netloc}"
-    )
+    if origin is None:
+        return True
+    # 經 Tunnel 時應用程式看到的是內部 http 連線，因此對外網址只比對設定值。
+    if public_url() and origin == public_url():
+        return True
+    return origin in allowed_origins() and origin == f"{request.url.scheme}://{request.url.netloc}"
 
 
 if __name__ == "__main__":

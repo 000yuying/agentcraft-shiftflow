@@ -174,6 +174,24 @@ python backend/scripts/serve.py
 
 ---
 
+### 7. 公開示範模式（部署用）
+
+公開示範站（例如 `https://shiftflow.<網域>`）用環境變數開啟，本機開發不需要設定：
+
+| 變數 | 說明 |
+|---|---|
+| `SHIFTFLOW_DEMO_MODE=true` | 開啟示範模式；登入頁顯示「排班管理者」「檢視者」兩張示範帳號卡，按「帶入」即可登入，每頁頂端顯示示範提示 |
+| `SHIFTFLOW_DEMO_PASSWORD` | 示範帳號共用密碼（至少 12 字元）；會公開顯示在登入頁，不可與任何真實密碼相同 |
+| `SHIFTFLOW_DEMO_RESET_MINUTES` | 只用於提示文字，預設 60（1～1440） |
+| `TRUSTED_PROXIES` | cloudflared 的 IP 或子網段（逗號分隔）；設定後登入與寫入限流才會依真實訪客 IP 計算。無效值或 `*` 會讓程式拒絕啟動 |
+| `SHIFTFLOW_PUBLIC_URL` | 對外網址；經 Tunnel 時用來核對瀏覽器的 Origin，並讓登入 Cookie 加上 Secure |
+
+重置指令（由主機排程每小時執行）：`python -m app.account_cli --demo-reset`。它會清除所有帳號、登入紀錄、工作區與已保存班表，重建兩個示範帳號，放入與「載入示範資料」相同的 12 人／3 班資料並先排好班；示範模式未開啟或密碼不合格時拒絕執行。示範模式關閉時 `GET /api/demo` 一律回 404。
+
+寫入 API（保存工作區、求解、保存班表）同一訪客 IP 每分鐘最多 60 次，超過回 429。
+
+映像從 Repo 根目錄建置（`docker build .`），帳號與班表存在容器的 `/data/auth.sqlite3`，請掛 volume 保存。合併到 develop／main 後 GitHub Actions 會把映像推到 GHCR；部署由本人在 Actions 手動選擇 dev／prod，主機端設定見 Infrastructure。
+
 ## 三、目前狀態與限制
 
 - 只在自己的電腦使用，還沒有正式部署；Docker（把程式連同執行環境打包的工具）對外服務也還沒驗證。

@@ -1,14 +1,48 @@
 """登入 HTTP 邊界及同來源／CSRF 授權。"""
 import hmac
 import json
+import math
+import threading
+import time
+from collections import deque
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse, FileResponse
 from starlette.concurrency import run_in_threadpool
-from . import auth
-from .local_config import valid_origin
+from . import auth, demo
+from .local_config import public_url, valid_origin
+from .proxy import client_ip, trusted_proxies
+
+WRITE_LIMIT = 60
+WRITE_PATHS = ('/api/workspace', '/api/schedules/solve', '/api/schedules/save')
+
+
+class WriteLimiter:
+    """寫入 API 每個訪客 IP 每分鐘最多 60 次（單一程序記憶體計數）。"""
+
+    def __init__(self, limit=WRITE_LIMIT, window=60):
+        self.limit, self.window, self.hits, self.lock = limit, window, {}, threading.Lock()
+
+    def check(self, key, now=None):
+        """回傳 0 表示放行，否則為需等待的秒數。"""
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            hits = self.hits.setdefault(key, deque())
+            while hits and hits[0] <= now - self.window:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return max(1, math.ceil(hits[0] + self.window - now))
+            hits.append(now)
+            if len(self.hits) > 10000:
+                for stale in [k for k, v in self.hits.items() if not v or v[-1] <= now - self.window]:
+                    del self.hits[stale]
+            return 0
 
 
 def install(app, frontend):
+    networks = trusted_proxies()  # 無效設定在啟動時就失敗
+    limiter = WriteLimiter()
+    app.state.write_limiter = limiter
+
     @app.middleware('http')
     async def protect(request: Request, call_next):
         path = request.url.path
@@ -26,11 +60,20 @@ def install(app, frontend):
                 return JSONResponse({'error': '請重新整理後再試。'}, status_code=403)
             if (path.startswith('/api/schedules') or path == '/api/workspace') and user and user['role'] != 'manager':
                 return JSONResponse({'error': '需要排班管理者權限。'}, status_code=403)
+            if path in WRITE_PATHS:
+                wait = limiter.check(client_ip(request, networks))
+                if wait:
+                    return JSONResponse({'error': f'操作太頻繁，請 {wait} 秒後再試。'}, status_code=429, headers={'Retry-After': str(wait)})
         response = await call_next(request)
-        if protected or path == '/login' or path.startswith('/api/auth'):
+        if protected or path == '/login' or path.startswith('/api/auth') or path == '/api/demo':
             response.headers['Cache-Control'] = 'no-store'
             response.headers['X-Frame-Options'] = 'DENY'
         return response
+
+    @app.get('/api/demo')
+    def demo_info():
+        value = demo.info()
+        return JSONResponse(value) if value else JSONResponse({'error': '找不到資源。'}, status_code=404)
 
     @app.get('/login', include_in_schema=False)
     def login_page():
@@ -52,7 +95,7 @@ def install(app, frontend):
                 raise ValueError()
         except (ValueError, KeyError, TypeError):
             return JSONResponse({'error': '帳號或密碼不正確。'}, status_code=401)
-        token, status = await run_in_threadpool(auth.login, username, password, request.client.host)
+        token, status = await run_in_threadpool(auth.login, username, password, client_ip(request, networks))
         if status == 429:
             return JSONResponse({'error': f'嘗試次數過多，請 {token} 秒後再試。'}, status_code=429, headers={'Retry-After': str(token)})
         if status != 200:
@@ -61,7 +104,7 @@ def install(app, frontend):
         with auth.database() as db:
             db.execute('DELETE FROM sessions WHERE token_hash=?', (auth.digest(request.cookies.get(auth.COOKIE, '')),))
         response = JSONResponse({'status': 'ok'})
-        response.set_cookie(auth.COOKIE, token, httponly=True, samesite='strict', secure=request.url.scheme == 'https', max_age=auth.SESSION_SECONDS)
+        response.set_cookie(auth.COOKIE, token, httponly=True, samesite='strict', secure=request.url.scheme == 'https' or public_url().startswith('https://'), max_age=auth.SESSION_SECONDS)
         return response
 
     @app.get('/api/auth/me')

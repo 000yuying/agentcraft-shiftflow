@@ -65,8 +65,13 @@ def test_serve_uses_configured_port(tmp_path, monkeypatch):
     serve = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(serve)
     monkeypatch.setenv('APP_PORT', '9234')
+    monkeypatch.delenv('APP_HOST', raising=False)
     calls = []
     monkeypatch.setattr('uvicorn.run', lambda *args, **kwargs: calls.append((args, kwargs)))
     monkeypatch.chdir(tmp_path)
     serve.main()
-    assert calls == [(('app.main:app',), {'host': '127.0.0.1', 'port': 9234})]
+    # 預設只聽本機；proxy 標頭改由 TRUSTED_PROXIES 判斷，不交給 uvicorn（SHIFT-S013）。
+    assert calls == [(('app.main:app',), {'host': '127.0.0.1', 'port': 9234, 'proxy_headers': False})]
+    monkeypatch.setenv('APP_HOST', '0.0.0.0')
+    serve.main()
+    assert calls[-1][1]['host'] == '0.0.0.0'

@@ -98,3 +98,7 @@ README 改為「使用說明（新手友善版）」，以目前程式查證啟�
 ## SHIFT-S010 登入頁帳號說明（2026-12-12）
 
 依本人派工登記 SHIFT-S010，於 feat/SHIFT-S010-login-help 補管理者帳號及重設說明；登入失敗保留帳號、清空密碼，區分帳密錯誤／請求太頻繁／伺服器無回應，沿用 role="alert" 並聚焦密碼欄。前端單元測試 18 通過，兩項規範檢查與 git diff --check 通過；專案無 typecheck／build 指令。瀏覽器／E2E、資料庫整合與截圖依模式 B 未跑，390px 與螢幕閱讀器實際驗收待規劃 AI／本人執行。未 commit、push、合併或發布；Portal 全域索引超出本輪範圍，待派工者同步。詳見 [SHIFT-S010 交接](ai/SHIFT-S010.md)。
+
+## SHIFT-S013 公開示範模式（2026-12-13）
+
+比照 FlowERP、MiniMarket 做公開示範站：`GET /api/demo`、登入頁示範帳號卡與每頁示範提示、`--demo-reset` 重置（含先排好的示範班表）、TRUSTED_PROXIES 依真實訪客 IP 限流、寫入每 IP 每分鐘 60 次、`SHIFTFLOW_PUBLIC_URL` 核對 Origin。另修正原本映像不含前端頁面、服務只聽 127.0.0.1 兩個部署阻礙，新增 release.yml。後端 79 通過（2 項需 PostgreSQL 未跑）、前端 20 通過，容器實測重置、登入與畫面。詳見 [SHIFT-S013](ai/SHIFT-S013.md)。

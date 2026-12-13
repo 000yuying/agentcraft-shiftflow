@@ -653,6 +653,59 @@ meter {
   padding: 0 var(--ac-s1);
 }
 
+/* SHIFT-S013 公開示範模式 */
+.demo-banner {
+  margin: 0;
+  padding: var(--ac-s2) var(--ac-s4);
+  background: var(--ac-surface);
+  border-bottom: var(--ac-line) solid var(--ac-border);
+  color: var(--ac-warning);
+  font-size: var(--ac-f14);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.demo-accounts {
+  display: grid;
+  gap: var(--ac-s2);
+  margin-top: var(--ac-s4);
+  padding-top: var(--ac-s4);
+  border-top: var(--ac-line) solid var(--ac-border);
+}
+.demo-accounts h2 {
+  margin: 0;
+  font-size: var(--ac-f16);
+}
+.demo-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ac-s3);
+  padding: var(--ac-s2) var(--ac-s3);
+  border: var(--ac-line) solid var(--ac-border);
+  border-radius: var(--ac-r2);
+  background: var(--ac-surface);
+}
+.demo-account p {
+  display: grid;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.demo-account span,
+.demo-password {
+  color: var(--ac-muted);
+  font-size: var(--ac-f14);
+}
+.demo-password {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.login-page .demo-banner {
+  justify-self: stretch;
+  align-self: start;
+  margin: calc(-1 * var(--ac-s4)) calc(-1 * var(--ac-s4)) 0;
+  padding-inline: calc(var(--ac-touch) + var(--ac-s6));
+}
 
 .print-date {
   display: none;
@@ -688,4 +741,9 @@ meter {
   }
   .printable-schedule tr { break-inside: avoid; }
   .print-date { display: block; }
+}
+
+/* SHIFT-S013：列印班表時不印示範提示 */
+@media print {
+  .demo-banner { display: none; }
 }

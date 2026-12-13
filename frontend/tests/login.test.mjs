@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('../login.html', import.meta.url), 'utf8');
-const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/import .*?;/, '');
+const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/import [^;]*;/g, '');
 
 // 執行實際登入腳本，檢查送出中的狀態與伺服器回應處理。
 test('登入失敗保留帳號、清空密碼、聚焦密碼並區分中文錯誤', async () => {
@@ -19,7 +19,7 @@ test('登入失敗保留帳號、清空密碼、聚焦密碼並區分中文錯�
   const form = { addEventListener(_, fn) { submit = fn; }, querySelector: s => s === 'button' ? button : alert };
   const elements = { form, '#theme': { addEventListener() {} }, '#login-error': message, '#username': { value: 'account' }, '#password': password };
   runInNewContext(script, {
-    toggleTheme() {}, document: { querySelector: s => elements[s] },
+    toggleTheme() {}, loadDemo: async () => null, showDemoBanner() {}, showDemoAccounts() {}, document: { querySelector: s => elements[s] },
     fetch: () => new Promise((resolve, reject) => { resolveResponse = resolve; rejectResponse = reject; }),
     location: { replace() { assert.fail('錯誤回應不可導頁'); } },
   });

@@ -98,6 +98,10 @@ def application_styles():
 def schedule_model():
     return FileResponse(FRONTEND / "schedule-model.js", media_type="text/javascript")
 
+@app.get("/demo.js", include_in_schema=False)
+def demo_script():
+    return FileResponse(FRONTEND / "demo.js", media_type="text/javascript")
+
 @app.get("/theme.js", include_in_schema=False)
 def theme_script():
     return FileResponse(FRONTEND / "theme.js", media_type="text/javascript")
