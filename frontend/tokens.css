@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --ac-primary: #2541d6;
+  --ac-primary: #243f72;
   --ac-on-primary: #ffffff;
   --ac-bg: #ffffff;
   --ac-surface: #f6f7f9;
@@ -51,10 +51,10 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ac-primary: #8ea2ff;
+  --ac-primary: #abc6fa;
   --ac-on-primary: #121418;
-  --ac-bg: #121418;
-  --ac-surface: #1c1f24;
+  --ac-bg: #141923;
+  --ac-surface: #202937;
   --ac-border: #343a42;
   --ac-border-strong: #6b737d;
   --ac-text: #e8eaed;
