@@ -113,10 +113,19 @@
                     </small>
                   </article>
                 </div>
-                <section v-if="page==='schedule'" class="card">
+                <section class="card printable-schedule">
                   <div class="section-head">
                     <div>
                       <h2>團隊週班表</h2>
+                      <p class="print-date">列印時間 {{printedAt}}</p>
+                      <button
+                        v-if="result?.status==='feasible'&&rows.length"
+                        type="button"
+                        class="print-button"
+                        @click="printSchedule"
+                      >
+                        {{search.trim()?'列印搜尋結果':'列印週班表'}}
+                      </button>
                       <p class="muted">
                         {{workspace.start}} 起 · 每人每天最多一班
                       </p>
@@ -173,7 +182,7 @@
                           </td>
                         </tr>
                       </tbody>
-                      <tfoot>
+                      <tfoot v-if="!search.trim()">
                         <tr>
                           <th scope="row">已排／需求</th>
                           <td>—</td>

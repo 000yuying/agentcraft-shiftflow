@@ -652,3 +652,40 @@ meter {
   border: var(--ac-line) solid currentColor;
   padding: 0 var(--ac-s1);
 }
+
+
+.print-date {
+  display: none;
+}
+
+@media print {
+  @page { size: landscape; }
+  body:has(.printable-schedule) {
+    background: white;
+    color: black;
+  }
+  body:has(.printable-schedule) :is(aside, header, .print-button),
+  body:has(.printable-schedule) main > :not(.workspace),
+  body:has(.printable-schedule) .workspace > :not(.printable-schedule) {
+    display: none;
+  }
+  body:has(.printable-schedule) :is(.content, main, .workspace, .printable-schedule, .table-scroll) {
+    display: block;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    overflow: visible;
+    background: white;
+    color: black;
+  }
+  .printable-schedule :is(th, td, .shift, .muted) {
+    background: white;
+    color: black;
+  }
+  .printable-schedule .calendar {
+    min-width: 0;
+    width: 100%;
+  }
+  .printable-schedule tr { break-inside: avoid; }
+  .print-date { display: block; }
+}
