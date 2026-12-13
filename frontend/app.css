@@ -506,6 +506,10 @@ meter {
 .login {
   position: relative;
 }
+.login-help {
+  font-size: var(--ac-f14);
+  overflow-wrap: anywhere;
+}
 .login .brand {
   color: var(--ac-primary);
 }

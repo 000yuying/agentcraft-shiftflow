@@ -43,6 +43,7 @@
         <button class="primary">登入</button>
         <div role="alert" hidden><span aria-hidden="true">⚠</span><span id="login-error"></span></div>
       </form>
+      <p class="login-help">請使用管理者建立的帳號登入；忘記密碼或無法登入，請聯絡管理者重設。</p>
     </main>
     <script type="module">
       import { toggleTheme } from "/theme.js";
@@ -73,20 +74,29 @@
             return;
           }
           let error = "登入失敗，請稍後再試。";
-          try {
-            const value = await response.json();
-            if (typeof value?.error === "string" && value.error.trim()) error = value.error;
-          } catch { /* 非 JSON 回應使用通用提示。 */ }
+          if (response.status === 401) {
+            error = "帳號或密碼不正確，請重新輸入。";
+          } else if (response.status === 429) {
+            error = "請求太頻繁，請稍後再試。";
+            try {
+              const value = await response.json();
+              const seconds = value?.error?.match?.(/^嘗試次數過多，請 (\d+) 秒後再試。$/)?.[1];
+              if (seconds) error = `請求太頻繁，請 ${seconds} 秒後再試。`;
+            } catch { /* 非 JSON 回應仍保留限流提示。 */ }
+          } else if (response.status >= 500) {
+            error = "伺服器無回應，請稍後再試。";
+          }
           message.textContent = error;
           alert.hidden = false;
         } catch {
-          message.textContent = "連線失敗，請稍後重試。";
+          message.textContent = "伺服器無回應，請檢查連線後再試。";
           alert.hidden = false;
         } finally {
           document.querySelector("#password").value = "";
           button.disabled = false;
           button.textContent = "登入";
           button.removeAttribute("aria-busy");
+          if (!alert.hidden) document.querySelector("#password").focus();
         }
       });
     </script>
