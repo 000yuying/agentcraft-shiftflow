@@ -47,8 +47,14 @@
     </main>
     <script type="module">
       import { toggleTheme } from "/theme.js";
+      import { loadDemo, showDemoBanner, showDemoAccounts } from "/demo.js";
       document.querySelector("#theme").addEventListener("click", toggleTheme);
       const form = document.querySelector("form");
+      loadDemo().then((demo) => {
+        if (!demo) return;
+        showDemoBanner(demo);
+        showDemoAccounts(demo, form);
+      });
       // 送出登入資料，完成後清空密碼欄位。
       form.addEventListener("submit", async (event) => {
         event.preventDefault();

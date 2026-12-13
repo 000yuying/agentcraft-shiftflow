@@ -4,3 +4,4 @@ import "./login.test.mjs";
 import "./workspace.test.mjs";
 
 import './local-config.test.mjs';
+import './demo.test.mjs';

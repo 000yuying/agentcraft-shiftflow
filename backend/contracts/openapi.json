@@ -146,6 +146,25 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -399,6 +418,25 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -541,6 +579,25 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -569,6 +626,92 @@
           }
         },
         "summary": "保存草稿；generate=true 時由伺服器產生並保存結果（僅管理者）"
+      }
+    },
+    "/api/demo": {
+      "get": {
+        "summary": "公開示範模式資訊",
+        "description": "SHIFTFLOW_DEMO_MODE=true 時回傳示範帳號與共用密碼（密碼不合格時為 null），不需登入；關閉時一律 404。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "示範模式開啟",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "demo",
+                    "reset_minutes",
+                    "accounts",
+                    "password"
+                  ],
+                  "properties": {
+                    "demo": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "reset_minutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1440
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "email",
+                          "role",
+                          "label"
+                        ],
+                        "properties": {
+                          "email": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "manager",
+                              "viewer"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "password": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "示範模式關閉",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

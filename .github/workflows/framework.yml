@@ -33,4 +33,5 @@ jobs:
       - run: python -m pip install -r requirements.lock.txt
       - run: alembic upgrade head
       - run: python -m pytest -q
-      - run: docker build -t agentcraft-shiftflow:ci .
+      # 映像從 Repo 根目錄建置（含前端頁面）
+      - run: docker build -t agentcraft-shiftflow:ci ..

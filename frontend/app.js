@@ -18,6 +18,8 @@ import {
   workloads,
 } from "/schedule-model.js";
 import { toggleTheme } from "/theme.js";
+import { loadDemo, showDemoBanner } from "/demo.js";
+loadDemo().then((demo) => demo && showDemoBanner(demo));
 const identityResponse = await fetch("/api/auth/me", {
   signal: AbortSignal.timeout(10000),
 }).catch(() => null);

@@ -2,6 +2,7 @@
 import argparse
 from getpass import getpass
 import os
+import sqlite3
 import sys
 from .auth import create_user
 
@@ -29,9 +30,14 @@ def seed_demo():
 def main():
     parser = argparse.ArgumentParser(description='建立 ShiftFlow 本機帳號')
     parser.add_argument('--password-stdin', action='store_true', help='由標準輸入讀取兩行密碼（第二行確認）')
+    parser.add_argument('--demo-reset', action='store_true', help='示範站重置（非互動）：需 SHIFTFLOW_DEMO_MODE=true 與合格的 SHIFTFLOW_DEMO_PASSWORD')
     parser.add_argument('--seed-demo', action='store_true', help=f'建立示範 manager／viewer 帳號，密碼取自 {DEMO_PASSWORD_ENV} 或互動輸入')
     args = parser.parse_args()
     try:
+        if args.demo_reset:
+            from .demo import reset
+            print(reset())
+            return 0
         if args.seed_demo:
             seed_demo()
             return 0
@@ -46,7 +52,7 @@ def main():
         if password != confirmation:
             raise ValueError('兩次密碼不一致。')
         create_user(username, role, password)
-    except (ValueError, EOFError) as error:
+    except (ValueError, EOFError, sqlite3.Error) as error:
         print(str(error), file=sys.stderr)
         return 1
     print('帳號已建立。')
