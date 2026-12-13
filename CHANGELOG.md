@@ -2,6 +2,8 @@
 
 ## 尚未發布
 
+- SHIFT-S014：README 週班表截圖改為 SHIFT-S012 改版後畫面。
+
 - SHIFT-S013：公開示範模式（`/api/demo`、登入頁示範帳號卡、`--demo-reset`、TRUSTED_PROXIES、寫入每 IP 限流、對外網址 Origin）；映像改從 Repo 根目錄建置並包含前端頁面、加健康檢查；新增 release.yml 推 GHCR 與手動部署。
 
 - SHIFT-S006：本機啟動、Origin 與驗收 URL 共用 APP_PORT，預設 8110；程序環境優先，不新增相依。

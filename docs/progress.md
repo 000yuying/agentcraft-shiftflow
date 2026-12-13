@@ -102,3 +102,7 @@ README 改為「使用說明（新手友善版）」，以目前程式查證啟�
 ## SHIFT-S013 公開示範模式（2026-12-13）
 
 比照 FlowERP、MiniMarket 做公開示範站：`GET /api/demo`、登入頁示範帳號卡與每頁示範提示、`--demo-reset` 重置（含先排好的示範班表）、TRUSTED_PROXIES 依真實訪客 IP 限流、寫入每 IP 每分鐘 60 次、`SHIFTFLOW_PUBLIC_URL` 核對 Origin。另修正原本映像不含前端頁面、服務只聽 127.0.0.1 兩個部署阻礙，新增 release.yml。後端 79 通過（2 項需 PostgreSQL 未跑）、前端 20 通過，容器實測重置、登入與畫面。詳見 [SHIFT-S013](ai/SHIFT-S013.md)。
+
+## SHIFT-S014 改版後截圖與預覽影片（2026-12-13）
+
+SHIFT-S012 介面改版合併後重拍 README 週班表截圖（docs/images/schedule.png，1440×900 淺色），並另產生 Portal 用的三張截圖與預覽影片（不收錄於本 Repo）。全部以隔離的暫存帳號資料庫、虛構帳號與「載入示範資料」拍攝，未修改程式。詳見 [SHIFT-S014](ai/SHIFT-S014.md)。
