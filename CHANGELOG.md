@@ -2,6 +2,8 @@
 
 ## 尚未發布
 
+- SHIFT-S015：前端改版規格（冷調藍白／炭灰配色、定案 Logo、缺人警示、每日覆蓋率、未排班次列與可補人選抽屜），收錄高保真畫板。
+
 - SHIFT-S014：README 週班表截圖改為 SHIFT-S012 改版後畫面。
 
 - SHIFT-S013：公開示範模式（`/api/demo`、登入頁示範帳號卡、`--demo-reset`、TRUSTED_PROXIES、寫入每 IP 限流、對外網址 Origin）；映像改從 Repo 根目錄建置並包含前端頁面、加健康檢查；新增 release.yml 推 GHCR 與手動部署。
