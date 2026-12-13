@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>ShiftFlow 時段檢視（多人同時段）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}h1,h2,h3,p{margin:0}
+button{font-family:inherit;cursor:pointer;transition:transform .1s ease}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid #6CB6FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, 'Noto Sans TC', sans-serif">
+<header style="height: 72px; flex-shrink: 0; padding: 0 32px; display: flex; align-items: center; gap: 16px; background: {{t.card}}; border-bottom: 1px solid {{t.line}}">
+<svg width="34" height="34" viewBox="0 0 48 48" role="img" aria-label="ShiftFlow"><rect width="48" height="48" rx="11" fill="{{t.brand}}"/><rect x="10" y="13" width="20" height="5" rx="2.5" fill="{{t.m1}}"/><rect x="16" y="21.5" width="22" height="5" rx="2.5" fill="{{t.m2}}"/><rect x="12" y="30" width="16" height="5" rx="2.5" fill="{{t.m3}}"/></svg>
+<b style="font-size: 20px">週班表</b><span style="font-size: 14px; color: {{t.muted}}">12/14 – 12/20 · 信義店</span>
+<div style="margin-left: 24px; display: flex; padding: 3px; border-radius: 10px; background: {{t.track}}">
+<span style="height: 34px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: {{t.muted}}">依員工</span>
+<span style="height: 34px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 700; background: {{t.card}}; box-shadow: {{t.lift}}">依時段</span>
+</div>
+<span style="margin-left: auto; font-size: 14px; color: {{t.muted}}">本週已排 <b style="color: {{t.ink}}">{{filled}}</b> / {{need}} 人次</span>
+<span style="height: 30px; padding: 0 12px; border-radius: 15px; background: {{gapBg}}; color: {{gapFg}}; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center">{{gapLabel}}</span>
+</header>
+<div style="flex: 1; min-height: 0; padding: 20px 32px; display: grid; grid-template-columns: 120px repeat(7, minmax(0, 1fr)); grid-template-rows: 44px repeat(3, minmax(0, 1fr)) 84px; gap: 8px">
+<span></span>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7"><span style="display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; background: {{d.bg}}; font-size: 14px"><b>{{d.w}}</b><span style="color: {{t.muted}}">{{d.n}}</span></span></sc-for>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+<div style="grid-column: 1; border-radius: 12px; background: {{r.bg}}; color: {{r.fg}}; padding: 14px; display: flex; flex-direction: column; gap: 4px; justify-content: center"><b style="font-size: 17px">{{r.label}}</b><span style="font-size: 12px">{{r.time}}</span><span style="font-size: 12px">每格需 {{r.need}} 人</span></div>
+<sc-for list="{{r.cells}}" as="c" hint-placeholder-count="7">
+<div style="border-radius: 12px; background: {{t.card}}; box-shadow: {{c.ring}}; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-height: 0">
+<span style="display: flex; align-items: center; font-size: 12px; font-weight: 700; color: {{c.countFg}}">{{c.count}}<span style="margin-left: auto; width: 8px; height: 8px; border-radius: 4px; background: {{c.dot}}"></span></span>
+<sc-for list="{{c.people}}" as="p" hint-placeholder-count="3">
+<span style="height: 30px; padding: 0 8px; border-radius: 8px; background: {{r.bg}}; color: {{r.fg}}; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden"><span style="width: 18px; height: 18px; border-radius: 9px; background: {{t.card}}; color: {{r.fg}}; font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{p.initial}}</span>{{p.name}}<span style="font-size: 11px; font-weight: 500; opacity: 0.8">{{p.id}}</span></span>
+</sc-for>
+<sc-for list="{{c.gaps}}" as="g" hint-placeholder-count="1">
+<button onClick="{{g.fill}}" style="height: 30px; border-radius: 8px; border: 1.5px dashed {{t.badText}}; background: transparent; color: {{t.badText}}; font-size: 13px; font-weight: 700">＋ 補人</button>
+</sc-for>
+</div>
+</sc-for>
+</sc-for>
+<div style="grid-column: 1; border-radius: 12px; background: {{t.track}}; color: {{t.muted}}; padding: 14px; display: flex; flex-direction: column; gap: 4px; justify-content: center"><b style="font-size: 17px; color: {{t.ink}}">請假</b><span style="font-size: 12px">排班會自動避開</span></div>
+<sc-for list="{{leave}}" as="l" hint-placeholder-count="7">
+<div style="border-radius: 12px; border: 1px dashed {{t.lineStrong}}; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 0">
+<sc-for list="{{l.items}}" as="i" hint-placeholder-count="1">
+<span style="height: 28px; padding: 0 8px; border-radius: 8px; background: {{i.bg}}; color: {{i.fg}}; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden">{{i.name}}<span style="font-weight: 500; opacity: 0.85">{{i.id}}</span><span style="margin-left: auto; font-size: 11px">{{i.tag}}</span></span>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<footer style="height: 52px; flex-shrink: 0; padding: 0 32px; display: flex; align-items: center; gap: 22px; font-size: 13px; color: {{t.muted}}; border-top: 1px solid {{t.line}}; background: {{t.card}}">
+<span>同一時段可排多人；請假核准後自動移出班表並留下空位，待審的假會在格子上提醒。</span><span>員工一律以編號辨識：兩位「陳星禾」分別是 E-012 與 E-026。</span><span style="margin-left: auto">點「＋ 補人」會帶出符合資格且當天有空的人。</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { filledGaps: [] }; }
+renderVals() {
+const dark = (this.props.mode ?? 'light') === 'dark';
+const t = dark ? {
+bg: '#131418', card: '#1C1E24', ink: '#ECE9E2', muted: '#A39E92', line: 'rgba(255,255,255,0.08)', lineStrong: 'rgba(255,255,255,0.2)', track: '#2A2D35', warnBg: '#3A2F12', warnFg: '#FFD978', brand: '#9DA8F0', m1: '#141833', m2: '#141833', m3: '#141833',
+lift: 'inset 0 1px 0 rgba(255,255,255,0.04)', today: '#23262E', badBg: '#3A1E1C', badText: '#FF8A80', okText: '#7FD3A0', okBg: '#16301F',
+s: { 早: ['#3A2F12', '#FFD978'], 中: ['#173326', '#8FDDB0'], 晚: ['#29244F', '#C9C3FB'] }
+} : {
+bg: '#F3F5FB', card: '#FFFFFF', ink: '#1A2033', muted: '#596278', line: '#DFE4EF', lineStrong: '#C3CBDB', track: '#E6EAF3', warnBg: '#FFF0C2', warnFg: '#6E4A00', brand: '#2E3A8C', m1: '#FFD166', m2: '#7FD3A0', m3: '#C3BCFA',
+lift: '0 1px 2px rgba(26,32,51,0.08)', today: '#EDF0FD', badBg: '#FCEBE8', badText: '#A3231F', okText: '#1D6B45', okBg: '#E6F4EB',
+s: { 早: ['#FFF0C2', '#6E4A00'], 中: ['#D9F2E3', '#1D6B45'], 晚: ['#E6E3FD', '#3C3591'] }
+};
+const P = { a: ['林沐晴', 'E-004'], b: ['陳星禾', 'E-012'], c: ['黃以安', 'E-007'], d: ['張予晨', 'E-015'], e: ['陳星禾', 'E-026'], f: ['吳若彤', 'E-019'], g: ['王子瑜', 'E-031'] };
+const plan = {
+早: { need: 3, time: '07:00 – 15:00', days: ['bcf', 'bf', 'bdf', 'bcd', 'cdf', 'af', 'bd'] },
+中: { need: 2, time: '15:00 – 23:00', days: ['ae', 'fe', 'ae', 'df', 'ae', 'd', 'ef'] },
+晚: { need: 1, time: '23:00 – 07:00', days: ['g', 'e', 'b', 'a', 'e', 'cd', 'g'] }
+};
+const W = ['一', '二', '三', '四', '五', '六', '日'];
+const L = [[], [], [['f', '事假', 'pending']], [], [['c', '特休', 'approved']], [], [['b', '病假', 'approved']]];
+let filled = 0, need = 0;
+const rows = Object.entries(plan).map(([k, v]) => ({
+label: k + '班', time: v.time, need: v.need, bg: t.s[k][0], fg: t.s[k][1],
+cells: v.days.map((codes, di) => {
+const off = L[di].filter((x) => x[2] === 'approved').map((x) => x[0]);
+const pend = L[di].filter((x) => x[2] === 'pending').map((x) => x[0]);
+const people = codes.split('').filter((c) => !off.includes(c)).map((c) => ({ name: P[c][0] + (pend.includes(c) ? '・假待審' : ''), id: P[c][1], initial: P[c][0].slice(1, 2) }));
+const removed = codes.split('').filter((c) => off.includes(c)).map((c) => P[c][0]);
+const key = k + di;
+if (this.state.filledGaps.includes(key)) people.push({ name: '王子瑜', id: 'E-031', initial: '子' });
+const gapN = Math.max(0, v.need - people.length);
+filled += Math.min(people.length, v.need); need += v.need;
+const over = people.length > v.need;
+return { people, gaps: Array.from({ length: gapN }, () => ({ fill: () => this.setState({ filledGaps: this.state.filledGaps.concat([key]) }) })),
+count: people.length + ' / ' + v.need + ' 人' + (over ? ' · 超額' : '') + (removed.length ? ' · ' + removed.join('、') + '請假' : ''), countFg: gapN ? t.badText : t.muted,
+dot: gapN ? t.badText : t.okText, ring: gapN ? '0 0 0 1.5px ' + t.badText : t.lift };
+})
+}));
+const gap = need - filled;
+return {
+t, rows, filled, need,
+leave: L.map((arr) => ({ items: arr.map(([c, kind, st]) => ({ name: P[c][0], id: P[c][1], tag: kind + (st === 'approved' ? '' : '・待審'), bg: st === 'approved' ? t.track : t.warnBg, fg: st === 'approved' ? t.muted : t.warnFg })) })),
+days: W.map((w, i) => ({ w: '週' + w, n: 14 + i, bg: i === 3 ? t.today : 'transparent' })),
+gapLabel: gap ? '缺 ' + gap + ' 人次' : '全部排滿', gapBg: gap ? t.badBg : t.okBg, gapFg: gap ? t.badText : t.okText
+};
+}
+}
+</script>
+</body>
+</html>

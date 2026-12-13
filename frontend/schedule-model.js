@@ -33,7 +33,7 @@ export function emptyWorkspace() {
 export function demoWorkspace() {
   const w = emptyWorkspace();
   w.types = [
-    { name: "早班", time: "07:00–15:00", color: "early" },
+    { name: "早班", time: "07:00–15:00", color: "amber" },
     { name: "中班", time: "15:00–23:00", color: "mid" },
     { name: "晚班", time: "23:00–07:00", color: "late" },
   ];
@@ -158,21 +158,151 @@ export function fromPayload(p) {
   w.demand = Object.fromEntries(p.shifts.map((s) => [s.id, s.demand]));
   return w;
 }
-// 將可行結果轉成員工日期格。
+// 顯示身分與求解識別分離，姓名僅供顯示。
+// 建立以識別碼比對的員工顯示資訊。
+export function workerIdentities(workers) {
+  return workers.map((w) => {
+    const name = w.name.trim();
+    return {
+      id: w.code ?? name,
+      name,
+      code: w.code ?? null,
+      role: w.role ?? null,
+      dup: workers.filter((p) => p.name.trim() === name).length > 1,
+      initial: Array.from(name)[1] ?? Array.from(name)[0] ?? "",
+    };
+  });
+}
+// 解析班別時段並計算跨日小時數。
+export function shiftHours(time) {
+  const m = /^\s*(\d{2}):(\d{2})\s*[–-]\s*(\d{2}):(\d{2})\s*$/.exec(time);
+  if (!m) return null;
+  const [h, min, eh, em] = m.slice(1).map(Number);
+  if (h > 23 || eh > 23 || min > 59 || em > 59) return null;
+  const delta = eh * 60 + em - h * 60 - min;
+  return (delta < 0 ? delta + 1440 : delta) / 60;
+}
+// 合併可行求解結果與頁面內暫排。
+export function effectiveAssignments(payload, result, manual = []) {
+  const base = result?.status === "feasible" ? result.assignments : [];
+  return payload.shifts.flatMap((s) => {
+    const worker_ids = [
+      ...new Set([
+        ...base.filter((a) => a.shift_id === s.id).flatMap((a) => a.worker_ids),
+        ...manual.filter((a) => a.shift_id === s.id).map((a) => a.worker_id),
+      ]),
+    ].filter((id) => payload.workers.some((w) => w.id === id));
+    return worker_ids.length
+      ? [
+          {
+            shift_id: s.id,
+            date: s.date,
+            worker_ids,
+            manual_ids: manual
+              .filter((a) => a.shift_id === s.id)
+              .map((a) => a.worker_id),
+          },
+        ]
+      : [];
+  });
+}
+// 將舊結果物件或指派陣列轉為指派清單。
+const assignmentsOf = (result) =>
+  Array.isArray(result)
+    ? result
+    : result?.status === "feasible"
+    ? result.assignments
+    : [];
+// 依實際指派統計足額班次與人次。
+export function coverage(payload, assignments) {
+  const slotsDemand = payload.shifts.reduce((n, s) => n + s.demand, 0);
+  const slotsAssigned = assignments.reduce(
+    (n, a) => n + a.worker_ids.length,
+    0,
+  );
+  const required = payload.shifts.filter((s) => s.demand > 0);
+  const covered = required.filter(
+    (s) =>
+      assignments
+        .filter((a) => a.shift_id === s.id)
+        .reduce((n, a) => n + a.worker_ids.length, 0) >= s.demand,
+  ).length;
+  return {
+    covered,
+    total: required.length,
+    percent: required.length
+      ? Math.round((covered / required.length) * 100)
+      : null,
+    slotsAssigned,
+    slotsDemand,
+  };
+}
+// 列出實際指派仍不足的班次。
+export function shortShifts(payload, assignments) {
+  return dailyStaffing(payload, assignments)
+    .filter((s) => s.short)
+    .map((s) => ({
+      id: s.id,
+      date: s.date,
+      name: s.name,
+      demand: s.demand,
+      assigned: s.assigned,
+      missing: s.demand - s.assigned,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+// 篩選未請假且符合排班限制的補人人選。
+export function candidates(payload, assignments, shiftId, leaves = []) {
+  const shift = payload.shifts.find((s) => s.id === shiftId);
+  if (!shift) return [];
+  return payload.workers
+    .map((w) => ({
+      id: w.id,
+      assigned: assignments.filter((a) => a.worker_ids.includes(w.id)).length,
+      max: w.max_shifts,
+    }))
+    .filter(
+      (w) =>
+        !leaves.some((l) => l.date === shift.date && l.worker_id === w.id) &&
+        payload.workers
+          .find((p) => p.id === w.id)
+          .available.includes(shiftId) &&
+        w.max > 0 &&
+        w.assigned < w.max &&
+        !assignments.some(
+          (a) => a.date === shift.date && a.worker_ids.includes(w.id),
+        ),
+    )
+    .sort(
+      (a, b) =>
+        a.assigned - b.assigned ||
+        (payload.workers.find((w) => w.id === a.id).name ?? a.id).localeCompare(
+          payload.workers.find((w) => w.id === b.id).name ?? b.id,
+          "zh-Hant",
+        ),
+    )
+    .map((w, i) => ({
+      ...w,
+      remaining: w.max - w.assigned - 1,
+      ...(i === 0 ? { best: true } : {}),
+    }));
+}
+// 同時接受舊結果物件與已合併的指派陣列。
 export function calendar(payload, result) {
+  const assignments = assignmentsOf(result);
   return payload.workers.map((p) => ({
+    id: p.id,
     name: p.id,
-    cells: dates(payload.shifts[0].date).map((date) =>
-      result?.status === "feasible"
-        ? result.assignments
-            .filter((a) => a.date === date && a.worker_ids.includes(p.id))
-            .map((a) => ({
-              id: a.shift_id,
-              name: a.shift_id.startsWith(`${date}_`)
-                ? a.shift_id.slice(11)
-                : a.shift_id,
-            }))
-        : [],
+    cells: (payload.shifts.length ? dates(payload.shifts[0].date) : []).map(
+      (date) =>
+        assignments
+          .filter((a) => a.date === date && a.worker_ids.includes(p.id))
+          .map((a) => ({
+            id: a.shift_id,
+            name: a.shift_id.startsWith(`${date}_`)
+              ? a.shift_id.slice(11)
+              : a.shift_id,
+          })),
     ),
   }));
 }
@@ -190,30 +320,27 @@ export function diagnostics(payload, result) {
 }
 // 彙整人次、需求及可行結果。
 export function summary(payload, result) {
-  const assigned =
-    result?.status === "feasible"
-      ? result.assignments.reduce((n, a) => n + a.worker_ids.length, 0)
-      : 0;
-  const demand = payload.shifts.reduce((n, s) => n + s.demand, 0);
+  const a = assignmentsOf(result),
+    c = coverage(payload, a);
   return {
-    assigned,
-    coverage: result?.status === "feasible" ? 100 : 0,
-    unfilled:
-      result?.status === "feasible" ? 0 : diagnostics(payload, result).length,
+    assigned: c.slotsAssigned,
+    coverage: c.percent ?? 0,
+    unfilled: Array.isArray(result)
+      ? shortShifts(payload, a).length
+      : result?.status === "feasible"
+      ? 0
+      : diagnostics(payload, result).length,
     workers: payload.workers.length,
-    demand,
+    demand: c.slotsDemand,
   };
 }
 
 // 計算每日各班的已排人數、需求及缺額。
 export function dailyStaffing(payload, result) {
   return payload.shifts.map((shift) => {
-    const assigned =
-      result?.status === "feasible"
-        ? result.assignments
-            .filter((a) => a.shift_id === shift.id)
-            .reduce((n, a) => n + a.worker_ids.length, 0)
-        : 0;
+    const assigned = assignmentsOf(result)
+      .filter((a) => a.shift_id === shift.id)
+      .reduce((n, a) => n + a.worker_ids.length, 0);
     return {
       ...shift,
       name: shift.id.slice(11),
@@ -226,11 +353,9 @@ export function dailyStaffing(payload, result) {
 export function workloads(payload, result) {
   return payload.workers
     .map((worker) => {
-      const assigned =
-        result?.status === "feasible"
-          ? result.assignments.filter((a) => a.worker_ids.includes(worker.id))
-              .length
-          : 0;
+      const assigned = assignmentsOf(result).filter((a) =>
+        a.worker_ids.includes(worker.id),
+      ).length;
       return {
         name: worker.id,
         assigned,
@@ -312,4 +437,53 @@ export function createAutosave(send, changed, delay = 800) {
       timer = setTimeout(flush, delay);
     },
   };
+}
+
+// leaves: [{ worker_id: "E-007", date: "2026-12-11", kind: "特休", status: "approved" }]
+// kind 為特休／事假／病假／其他，status 為 approved（已核准）或 pending（待審）。
+// 取得指定日期的請假清單。
+export function leavesOn(leaves, date) {
+  return leaves.filter((l) => l.date === date);
+}
+// 從指派移除已核准請假者並記錄原因。
+export function applyLeaves(payload, assignments, leaves) {
+  const removed = [];
+  const updated = assignments.map((a) => ({
+    ...a,
+    worker_ids: a.worker_ids.filter((id) => {
+      const leave = leaves.find(
+        (l) =>
+          l.worker_id === id && l.date === a.date && l.status === "approved",
+      );
+      if (leave)
+        removed.push({ shift_id: a.shift_id, worker_id: id, kind: leave.kind });
+      return !leave;
+    }),
+  }));
+  return { assignments: updated, removed };
+}
+// 組合班別與日期的多人時段班表。
+export function slotGrid(payload, assignments, identities) {
+  const types = [...new Set(payload.shifts.map((s) => s.id.slice(11)))];
+  return types.map((type) => ({
+    type,
+    cells: payload.shifts
+      .filter((s) => s.id.slice(11) === type)
+      .map((s) => {
+        const matching = assignments.filter((a) => a.shift_id === s.id);
+        const ids = [...new Set(matching.flatMap((a) => a.worker_ids))];
+        return {
+          shiftId: s.id,
+          date: s.date,
+          demand: s.demand,
+          assigned: ids.length,
+          missing: Math.max(0, s.demand - ids.length),
+          workers: ids.map((id) => ({
+            ...identities.find((w) => w.id === id),
+            id,
+            manual: matching.some((a) => a.manual_ids?.includes(id)),
+          })),
+        };
+      }),
+  }));
 }

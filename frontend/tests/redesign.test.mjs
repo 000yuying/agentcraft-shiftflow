@@ -1,0 +1,527 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createSSRApp, nextTick } from "vue";
+import { renderToString } from "vue/server-renderer";
+import {
+  workerIdentities,
+  shiftHours,
+  effectiveAssignments,
+  coverage,
+  shortShifts,
+  candidates,
+  calendar,
+  workloads,
+  dailyStaffing,
+  slotGrid,
+  applyLeaves,
+  leavesOn,
+  demoWorkspace,
+  toPayload,
+} from "../schedule-model.js";
+
+const identities = workerIdentities([
+  { name: "陳星禾", code: "E-012", role: "正職" },
+  { name: "陳星禾", code: "E-026" },
+  { name: "黃以安", code: "E-007" },
+  { name: "林", code: "E-004" },
+]);
+const shifts = [
+  { id: "2026-12-07_早班", date: "2026-12-07", demand: 2 },
+  { id: "2026-12-07_晚班", date: "2026-12-07", demand: 1 },
+  { id: "2026-12-08_早班", date: "2026-12-08", demand: 1 },
+];
+const payload = {
+  shifts,
+  workers: identities.map((w) => ({
+    id: w.id,
+    name: w.name,
+    max_shifts: 2,
+    available: shifts.map((s) => s.id),
+  })),
+};
+const manual = [
+  { shift_id: shifts[0].id, worker_id: "E-012" },
+  { shift_id: shifts[0].id, worker_id: "E-026" },
+];
+test("同名員工以不同 id 各自指派，身分標籤、頭像、空編號與職別", () => {
+  assert.equal(identities[0].dup, true);
+  assert.equal(identities[1].dup, true);
+  assert.equal(identities[0].initial, "星");
+  assert.equal(identities[3].initial, "林");
+  assert.deepEqual(workerIdentities([{ name: " 王 " }])[0], {
+    id: "王",
+    name: "王",
+    code: null,
+    role: null,
+    dup: false,
+    initial: "王",
+  });
+  const a = effectiveAssignments(
+    payload,
+    { status: "infeasible", assignments: [] },
+    manual,
+  );
+  assert.deepEqual(a[0].worker_ids, ["E-012", "E-026"]);
+  assert.equal(calendar(payload, a)[0].cells[0][0].name, "早班");
+  assert.equal(calendar(payload, a)[1].cells[0][0].name, "早班");
+  assert.equal(calendar(payload, a)[2].cells[0].length, 0);
+  assert.equal(workloads(payload, a).filter((w) => w.assigned === 1).length, 2);
+});
+test("時段解析包含跨日、分鐘、非法時間與破折號", () => {
+  for (const [time, h] of [
+    ["23:00–07:00", 8],
+    ["07:30-15:00", 7.5],
+    [" 09:00 – 17:00 ", 8],
+    ["00:00–00:00", 0],
+    ["24:00-07:00", null],
+    ["12:60-13:00", null],
+    ["未提供時段", null],
+    ["9:00-17:00", null],
+  ])
+    assert.equal(shiftHours(time), h);
+});
+test("僅合併可行結果與暫排，不重複 id、不變更輸入；覆蓋率依足額班次計算", () => {
+  const result = {
+    status: "feasible",
+    assignments: [
+      { shift_id: shifts[0].id, date: shifts[0].date, worker_ids: ["E-012"] },
+    ],
+  };
+  const snapshot = JSON.stringify(result);
+  const base = effectiveAssignments(payload, result, []);
+  assert.deepEqual(coverage(payload, base), {
+    covered: 0,
+    total: 3,
+    percent: 0,
+    slotsAssigned: 1,
+    slotsDemand: 4,
+  });
+  const a = effectiveAssignments(payload, result, manual);
+  assert.equal(a[0].worker_ids.length, 2);
+  assert.equal(coverage(payload, a).percent, 33);
+  assert.equal(shortShifts(payload, a)[0].id, shifts[1].id);
+  assert.equal(dailyStaffing(payload, a)[0].short, false);
+  assert.equal(JSON.stringify(result), snapshot);
+  assert.equal(
+    effectiveAssignments(payload, { ...result, status: "unknown" }, []).length,
+    0,
+  );
+  assert.equal(coverage({ shifts: [], workers: [] }, []).percent, null);
+});
+test("候選排除單日已排、每週滿額、零上限、不可上班及請假者，依班數與姓名排序", () => {
+  const a = effectiveAssignments(payload, null, [
+    manual[0],
+    { shift_id: shifts[2].id, worker_id: "E-026" },
+  ]);
+  const p = structuredClone(payload);
+  p.workers[1].max_shifts = 1;
+  p.workers[3].max_shifts = 0;
+  assert.deepEqual(candidates(p, a, shifts[1].id), [
+    { id: "E-007", assigned: 0, max: 2, remaining: 1, best: true },
+  ]);
+  p.workers[2].available = [];
+  assert.deepEqual(candidates(p, a, shifts[1].id), []);
+  const sorted = candidates(payload, [], shifts[0].id);
+  assert.equal(sorted[0].best, true);
+  assert.equal(sorted.filter((w) => w.best).length, 1);
+  const fewer = candidates(payload, a, shifts[2].id);
+  assert.equal(fewer[0].assigned, 0);
+  assert.deepEqual(
+    candidates(
+      payload,
+      [],
+      shifts[0].id,
+      identities.map((w) => ({
+        worker_id: w.id,
+        date: shifts[0].date,
+        status: "pending",
+        kind: "事假",
+      })),
+    ),
+    [],
+  );
+  assert.deepEqual(candidates(payload, [], "missing"), []);
+});
+test("時段檢視列出多人、同名與暫排，空位數即時更新", () => {
+  const a = effectiveAssignments(payload, null, manual);
+  const grid = slotGrid(payload, a, identities);
+  assert.equal(grid.length, 2);
+  assert.equal(grid[0].cells[0].assigned, 2);
+  assert.equal(grid[0].cells[0].missing, 0);
+  assert.deepEqual(
+    grid[0].cells[0].workers.map((w) => [w.id, w.dup, w.manual]),
+    [
+      ["E-012", true, true],
+      ["E-026", true, true],
+    ],
+  );
+  assert.equal(grid[1].cells[0].missing, 1);
+});
+test("已核准請假移出所有當日指派及暫排，待審保留、缺額與覆蓋率更新", () => {
+  const a = effectiveAssignments(payload, null, [
+    ...manual,
+    { shift_id: shifts[1].id, worker_id: "E-012" },
+  ]);
+  const leaves = [
+    {
+      worker_id: "E-012",
+      date: shifts[0].date,
+      kind: "特休",
+      status: "approved",
+    },
+    {
+      worker_id: "E-026",
+      date: shifts[0].date,
+      kind: "病假",
+      status: "pending",
+    },
+  ];
+  const snapshot = JSON.stringify(a),
+    updated = applyLeaves(payload, a, leaves);
+  assert.deepEqual(updated.removed, [
+    { shift_id: shifts[0].id, worker_id: "E-012", kind: "特休" },
+    { shift_id: shifts[1].id, worker_id: "E-012", kind: "特休" },
+  ]);
+  assert.deepEqual(updated.assignments[0].worker_ids, ["E-026"]);
+  assert.equal(coverage(payload, updated.assignments).covered, 0);
+  assert.equal(shortShifts(payload, updated.assignments)[0].missing, 1);
+  assert.equal(calendar(payload, updated.assignments)[0].cells[0].length, 0);
+  assert.equal(
+    slotGrid(payload, updated.assignments, identities)[0].cells[0].missing,
+    1,
+  );
+  assert.equal(JSON.stringify(a), snapshot);
+  assert.equal(leavesOn(leaves, shifts[0].date).length, 2);
+});
+
+// 不啟動服務：執行真實 setup、Vue SSR 樣板及操作，HTTP 僅記錄既有契約。
+async function loadApp(role = "manager", onlyOne = false) {
+  const html = await readFile(
+    new URL("../index.html", import.meta.url),
+    "utf8",
+  );
+  const template = html
+    .split('<div id="app" v-cloak>')[1]
+    .split('<script type="module"')[0]
+    .replace(/<\/div>\s*$/, "");
+  const listeners = {},
+    calls = [];
+  const workspace = demoWorkspace();
+  if (onlyOne) {
+    for (const key of Object.keys(workspace.demand)) workspace.demand[key] = 0;
+    workspace.demand["2026-12-07_早班"] = 1;
+  }
+  globalThis.document = {
+    querySelector: () => ({ innerHTML: template }),
+    documentElement: { dataset: { theme: "light" } },
+  };
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+  globalThis.addEventListener = (name, fn) => (listeners[name] ??= []).push(fn);
+  globalThis.location = { hash: "#schedule", replace() {} };
+  globalThis.localStorage = {
+    getItem() {
+      return null;
+    },
+    setItem() {},
+  };
+  globalThis.confirm = () => true;
+  globalThis.fetch = async (path, options) => {
+    calls.push({ path, options });
+    return {
+      ok: true,
+      json: async () =>
+        path === "/api/auth/me"
+          ? { role, csrf: "test" }
+          : { workspace, result: { status: "infeasible", assignments: [] } },
+    };
+  };
+  let src = await readFile(new URL("../app.js", import.meta.url), "utf8");
+  src = src
+    .replace(
+      'from "/vue.js"',
+      `from ${JSON.stringify(
+        new URL("../node_modules/vue/index.mjs", import.meta.url).href,
+      )}`,
+    )
+    .replace(
+      'from "/schedule-model.js"',
+      `from ${JSON.stringify(
+        new URL("../schedule-model.js", import.meta.url).href,
+      )}`,
+    )
+    .replace(
+      'import { toggleTheme } from "/theme.js";',
+      "const toggleTheme=()=>{};",
+    )
+    .replace(
+      'import { loadDemo, showDemoBanner } from "/demo.js";',
+      "const loadDemo=async()=>null,showDemoBanner=()=>{};",
+    );
+  src =
+    src.slice(0, src.indexOf("if (identityResponse?.ok) {")) +
+    "\nexport {workspaceApp};\n//" +
+    role +
+    onlyOne;
+  const { workspaceApp } = await import(
+    "data:text/javascript;base64," + Buffer.from(src).toString("base64")
+  );
+  const state = await workspaceApp.setup();
+  return {
+    state,
+    calls,
+    listeners,
+    render: () =>
+      renderToString(createSSRApp({ template, setup: () => state })),
+  };
+}
+test("真實 Vue 樣板呈現缺額、抽屜與暫排，操作不發出儲存請求並還原焦點", async () => {
+  const { state: s, calls, render, listeners } = await loadApp();
+  let html = await render();
+  assert.match(html, /未排班次/);
+  assert.match(html, /找人補班/);
+  let focused = "";
+  s.panelTitle.value = {
+    focus() {
+      focused = "title";
+    },
+  };
+  s.scheduleMessage.value = {
+    focus() {
+      focused = "message";
+    },
+  };
+  await s.openCandidates(s.shortages.value[0].id, {
+    currentTarget: { isConnected: false },
+  });
+  assert.equal(focused, "title");
+  html = await render();
+  assert.match(html, /role="complementary"/);
+  assert.match(html, /最適合/);
+  const before = calls.length;
+  await s.assignPerson(s.people.value[0]);
+  assert.equal(focused, "message");
+  assert.equal(s.selected.value, null);
+  assert.equal(s.manual.value.length, 1);
+  assert.equal(s.staffing.value[0].assigned, 1);
+  assert.equal(calls.length, before);
+  html = await render();
+  assert.match(html, /· 暫排/);
+  assert.match(s.notice.value, /尚未儲存到伺服器/);
+  s.narrow.value = true;
+  await s.openCandidates(s.shortages.value[0].id);
+  html = await render();
+  assert.match(html, /role="dialog" aria-modal="true"/);
+  for (const listener of listeners.keydown)
+    listener({ key: "Escape", preventDefault() {} });
+  await nextTick();
+  assert.equal(s.selected.value, null);
+  s.view.value = "slots";
+  html = await render();
+  assert.match(html, /各時段排班人員/);
+  assert.match(html, /＋ 補人/);
+  assert.match(html, /登記請假/);
+  s.leaveForm.value = {
+    worker_id: s.workspace.value.workers[0].name,
+    date: s.days.value[0],
+    kind: "特休",
+    status: "approved",
+  };
+  s.saveLeave();
+  s.leaveForm.value = { ...s.leaves.value[0] };
+  s.saveLeave();
+  assert.match(s.error.value, /只能登記一筆/);
+  assert.equal(calls.length, before);
+});
+test("檢視者顯示缺額與請假但沒有補人或編輯控制", async () => {
+  const { state: s, render } = await loadApp("viewer");
+  s.view.value = "slots";
+  const html = await render();
+  assert.match(html, /缺 1 人/);
+  assert.doesNotMatch(
+    [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].join(""),
+    /找人補班|＋ 補人|＋ 登記請假|重新產生班表/,
+  );
+  await s.openCandidates(s.shortages.value[0].id);
+  assert.equal(s.selected.value, null);
+});
+
+test("最後一個缺額暫排後立即達到百分之百，觸發按鈕消失時焦點回到已排滿提示", async () => {
+  const { state: s, render, listeners, calls } = await loadApp("manager", true);
+  let focused = false;
+  s.scheduleMessage.value = {
+    focus() {
+      focused = true;
+    },
+  };
+  await s.openCandidates(s.shortages.value[0].id, {
+    currentTarget: { isConnected: false },
+  });
+  await s.assignPerson(s.people.value[0]);
+  assert.equal(s.cover.value.percent, 100);
+  assert.equal(s.shortages.value.length, 0);
+  assert.equal(focused, true);
+  const html = await render();
+  assert.match(html, /本週班表已排滿/);
+  assert.equal([...html.matchAll(/已把 /g)].length, 1);
+  assert.match(html, /role="status" class="sr-only"/);
+  assert.match(html, /class="manual-note">暫排只存在/);
+  assert.doesNotMatch(html, /class="gap-slot"/);
+  let prevented = false;
+  listeners.beforeunload[0]({
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  const count = calls.length;
+  globalThis.confirm = () => false;
+  await s.solve();
+  assert.equal(s.manual.value.length, 1);
+  assert.equal(calls.length, count);
+});
+test("規格 token 值、定案 Logo、無網路字型與語意表頭", async () => {
+  const css = await readFile(new URL("../tokens.css", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../app.css", import.meta.url), "utf8");
+  const index = await readFile(
+    new URL("../index.html", import.meta.url),
+    "utf8",
+  );
+  const login = await readFile(
+    new URL("../login.html", import.meta.url),
+    "utf8",
+  );
+  const spec = await readFile(
+    new URL(
+      "../../docs/design/SHIFT-S015-frontend-redesign.md",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  for (const line of spec.split("\n").filter((l) => l.startsWith("| `--ac-"))) {
+    const cols = line.split("|"),
+      names = [...cols[1].matchAll(/`(--ac-[\w-]+)`/g)].map((m) => m[1]);
+    if (!names.length) continue;
+    for (const theme of [0, 1]) {
+      const colors = cols[3 + theme]?.match(/#[a-f\d]{6,8}/gi) ?? [];
+      for (const color of colors)
+        assert.ok(css.includes(color), `${names[0]} ${color}`);
+    }
+  }
+  for (const page of [index, login]) {
+    assert.match(page, /var\(--ac-logo-m3\)/);
+    assert.match(page, /rx="2.75"/);
+    assert.doesNotMatch(page, /fonts.googleapis|https?:\/\//);
+  }
+  assert.match(index, /<th scope="row"/);
+  assert.match(index, /<th[^>]+scope="col"/);
+  assert.match(
+    styles,
+    /\.segments \.short\s*\{\s*background:\s*var\(--ac-danger\)/,
+  );
+  assert.equal(demoWorkspace().types[0].color, "amber");
+});
+
+test("可行結果套用請假後列出實際缺額與原因，補滿後才顯示成功", async () => {
+  const { state: s, render } = await loadApp("manager", true);
+  const shift = toPayload(s.workspace.value).shifts.find((item) => item.demand);
+  const worker = toPayload(s.workspace.value).workers[0];
+  s.result.value = {
+    status: "feasible",
+    assignments: [
+      { shift_id: shift.id, date: shift.date, worker_ids: [worker.id] },
+    ],
+  };
+  assert.match(await render(), /所有需求均已完整滿足/);
+  s.leaves.value = [
+    {
+      worker_id: worker.id,
+      date: shift.date,
+      kind: "特休",
+      status: "approved",
+    },
+  ];
+  let html = await render();
+  assert.doesNotMatch(html, /所有需求均已完整滿足/);
+  assert.match(html, /2026-12-07 早班：需求 1 人，已排 0 人，缺 1 人/);
+  assert.ok(html.includes("（" + worker.id + "請假）"));
+  await s.openCandidates(shift.id);
+  await s.assignPerson(s.people.value[0]);
+  html = await render();
+  assert.match(html, /所有需求均已完整滿足/);
+  assert.equal([...html.matchAll(/已把 /g)].length, 1);
+  assert.match(html, /role="status" class="sr-only"/);
+  assert.match(html, /class="manual-note">暫排只存在/);
+});
+
+test("無解與逾時保留診斷，暫排後仍依實際缺額列出已排人數", async () => {
+  const { state: s, render } = await loadApp();
+  for (const status of ["infeasible", "unknown"]) {
+    s.result.value = { status, assignments: [] };
+    await s.openCandidates(s.shortages.value[0].id);
+    await s.assignPerson(s.people.value[0]);
+    const html = await render();
+    assert.doesNotMatch(html, /所有需求均已完整滿足/);
+    assert.match(html, /請到員工頁增加可上班的人員/);
+    assert.match(html, /各班可用人數足夠/);
+    assert.match(html, /已排 1 人，缺 1 人/);
+    s.manual.value = [];
+  }
+});
+
+test("修改工作資料保留請假，刪除員工僅清除該員工請假，離頁與登出皆確認", async () => {
+  const { state: s, listeners, calls, render } = await loadApp();
+  const [first, second] = toPayload(s.workspace.value).workers;
+  s.leaves.value = [first, second].map((worker) => ({
+    worker_id: worker.id,
+    date: s.days.value[0],
+    kind: "特休",
+    status: "approved",
+  }));
+  s.workspace.value.demand[s.days.value[0] + "_早班"] = 3;
+  s.workspace.value.types[0].time = "08:00–16:00";
+  s.workspace.value.workers[0].max = 4;
+  assert.equal(s.leaves.value.length, 2);
+  s.workspace.value.workers.splice(1, 1);
+  assert.deepEqual(
+    s.leaves.value.map((leave) => leave.worker_id),
+    [first.id],
+  );
+  // 清空自動儲存佇列，確認只有請假時也會阻擋離頁與登出。
+  await s.retrySave();
+  assert.equal(s.manual.value.length, 0);
+  let prevented = false;
+  listeners.beforeunload[0]({
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  const count = calls.length;
+  globalThis.confirm = () => false;
+  await s.logout();
+  assert.equal(calls.length, count);
+  await s.solve();
+  assert.equal(s.leaves.value.length, 1);
+  s.view.value = "slots";
+  assert.match(
+    await render(),
+    /請假資料目前只存在這個頁面，尚未儲存到伺服器；重新整理後會清除。重新產生班表後仍會套用。/,
+  );
+});
+
+test("手機姓名欄隱藏頭像並以單行截斷，完整姓名與第二行有 title", async () => {
+  const { render } = await loadApp();
+  const html = await render();
+  assert.match(html, /class="worker-text"><b title="/);
+  assert.match(html, /<small title="[^"]+ 小時/);
+  const css = await readFile(new URL("../app.css", import.meta.url), "utf8");
+  const mobile = css.split("@media (max-width:639px)")[1].split("@media")[0];
+  assert.match(mobile, /\.avatar \{ display:none/);
+  assert.match(mobile, /height:58px; flex-wrap:nowrap/);
+  assert.match(mobile, /white-space:nowrap; text-overflow:ellipsis/);
+  assert.match(
+    mobile,
+    /\.slot-calendar \.slot-cell, \.slot-calendar \.leave-cell/,
+  );
+});
