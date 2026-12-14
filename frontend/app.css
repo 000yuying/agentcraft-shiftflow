@@ -805,3 +805,46 @@ main { padding:0 28px 22px; }
 .leave-row .leave-chip button { margin-left:0; width:100%; }
 .leave-add { white-space:nowrap; min-height:var(--ac-touch); }
 @media print { .view-switch, .leave-add, .leave-chip button, .printable-schedule form {display:none;} .slot-cell {break-inside:avoid;} }
+
+/* 依設計稿比對修正 */
+@media screen and (min-width:1024px) {
+  .sidebar { position:sticky; top:0; height:100vh; overflow-y:auto; }
+}
+.sidebar .brand { padding:0 8px 22px; }
+.title-status { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.title-status small[role="status"] { font-size:13px; }
+.calendar thead .muted { font-size:13px; font-weight:400; }
+.calendar .date-number { font-weight:700; }
+.calendar .shift small { font-weight:400; opacity:.85; }
+.leave-row th { font-size:14px; font-weight:700; color:var(--ac-text); }
+.leave-row th small { font-size:12px; font-weight:400; color:var(--ac-muted); }
+.leave-cell { min-height:58px; }
+.leave-row .leave-chip {
+  flex-direction:row; align-items:center; flex-wrap:nowrap; gap:6px;
+  height:28px; min-height:28px; padding:0 8px; font-size:12px; font-weight:600;
+  border-radius:8px; background:var(--ac-track); color:var(--ac-muted);
+}
+.leave-row .leave-chip.pending { background:var(--ac-amber-bg); color:var(--ac-amber); }
+.leave-row .leave-text { flex:1; flex-direction:row; align-items:center; gap:6px; min-width:0; }
+.leave-row .leave-text b { flex:1; min-width:0; font-weight:600; }
+.leave-kind { margin-left:auto; flex-shrink:0; font-size:11px; white-space:nowrap; }
+.leave-row .leave-chip button {
+  position:relative; flex:0 0 20px; width:20px; height:20px; min-height:20px;
+  margin:0; padding:0; border:0; background:transparent; color:currentColor;
+  display:inline-flex; align-items:center; justify-content:center;
+}
+.leave-row .leave-chip button::after { content:""; position:absolute; inset:-12px; }
+.leave-add {
+  height:44px; min-height:44px; background:transparent;
+  border:1px dashed var(--ac-border-strong); color:var(--ac-muted);
+  font-size:12px; font-weight:600; border-radius:8px;
+}
+.leave-add:hover { background:transparent; color:var(--ac-text); }
+main p:is(.success,.alert,.banner) { border:0; border-radius:12px; padding:12px 16px; font-size:14px; }
+main p.success { background:var(--ac-success-bg); color:var(--ac-success); }
+main p.alert { background:var(--ac-danger-bg); color:var(--ac-danger); }
+main p.banner { background:var(--ac-track); color:var(--ac-text); }
+@media print {
+  .calendar .shift small { color:black; opacity:1; }
+  .leave-row .leave-chip button { display:none; }
+}
