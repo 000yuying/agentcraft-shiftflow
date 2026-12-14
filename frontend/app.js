@@ -395,9 +395,16 @@ const workspaceApp = {
     };
     // 組合班次日期、星期與名稱。
     function shiftLabel(s) {
-      return `週${weekdays[(new Date(s.date).getUTCDay() + 6) % 7]} ${Number(
-        s.date.slice(5, 7),
-      )}/${Number(s.date.slice(8))} ${s.name ?? s.id.slice(11)}`;
+      return `${dayWeek(s.date)} ${s.name ?? s.id.slice(11)}`;
+    }
+    // 日期一律顯示為「12/07」，需要星期時為「12/07 週一」。
+    function md(date) {
+      return date ? `${date.slice(5, 7)}/${date.slice(8, 10)}` : "";
+    }
+    function dayWeek(date) {
+      return date
+        ? `${md(date)} 週${weekdays[(new Date(date).getUTCDay() + 6) % 7]}`
+        : "";
     }
     // 將符合資格的員工暫排到缺額班次。
     async function assignPerson(p) {
@@ -496,13 +503,7 @@ const workspaceApp = {
     const missing = computed(() => diagnostics(payload.value, result.value));
     const title = computed(() =>
       page.value === "schedule"
-        ? `${Number(days.value[0]?.slice(5, 7))} 月 ${Number(
-            days.value[0]?.slice(8),
-          )} 日 – ${
-            days.value[0]?.slice(5, 7) !== days.value[6]?.slice(5, 7)
-              ? Number(days.value[6]?.slice(5, 7)) + " 月 "
-              : ""
-          }${Number(days.value[6]?.slice(8))} 日 週班表`
+        ? `${md(days.value[0])} – ${md(days.value[6])} 週班表`
         : pages[page.value],
     );
     // 載入合成示範資料。
@@ -586,6 +587,7 @@ const workspaceApp = {
               days: [0, 1, 2, 3, 4, 5, 6],
             }
           : JSON.parse(JSON.stringify(workspace.value.workers[index]));
+      revealForm("worker-form");
     }
     // 驗證並儲存員工資料。
     function submitWorker() {
@@ -617,6 +619,16 @@ const workspaceApp = {
         index < 0
           ? { name: "", time: "", color: "early" }
           : { ...workspace.value.types[index] };
+      revealForm("type-form");
+    }
+    // 開啟表單後捲到表單並聚焦第一個欄位，避免表單出現在畫面外像是沒反應。
+    async function revealForm(id) {
+      await nextTick();
+      const form = document.getElementById(id);
+      if (!form) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      form.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      form.querySelector("input, select, textarea")?.focus({ preventScroll: true });
     }
     // 儲存班別並同步員工與需求引用。
     function submitType() {
@@ -706,6 +718,8 @@ const workspaceApp = {
       menuButton,
       openMenu,
       closeMenu,
+      md,
+      dayWeek,
       filteredWorkers,
       workload,
       staffing,

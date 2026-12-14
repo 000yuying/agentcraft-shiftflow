@@ -121,7 +121,7 @@
                     <table v-if="view==='workers'" class="calendar">
                       <caption class="sr-only">員工每週班表</caption>
                       <thead><tr><th scope="col">員工</th><th v-for="day in days" scope="col" :class="{today:day===today}">
-                        <b class="date-number">{{Number(day.slice(8))}}</b> <span class="muted">週{{weekdays[(new Date(day).getUTCDay()+6)%7]}}</span>
+                        <b class="date-number">{{md(day)}}</b> <span class="muted">週{{weekdays[(new Date(day).getUTCDay()+6)%7]}}</span>
                         <span class="segments" role="img" :aria-label="dayLabel(day)"><span v-for="s in dayShifts(day)" :class="[color(s.name),{short:s.short,zero:!s.demand}]"></span></span>
                       </th></tr></thead>
                       <tbody>
@@ -138,7 +138,7 @@
                     </table>
                     <table v-else class="calendar slot-calendar">
                       <caption>各時段排班人員</caption>
-                      <thead><tr><th scope="col">班別</th><th v-for="day in days" scope="col" :class="{today:day===today}"><b class="date-number">{{Number(day.slice(8))}}</b> <span class="muted">週{{weekdays[(new Date(day).getUTCDay()+6)%7]}}</span><span class="segments" role="img" :aria-label="dayLabel(day)"><span v-for="s in dayShifts(day)" :class="[color(s.name),{short:s.short,zero:!s.demand}]"></span></span></th></tr></thead>
+                      <thead><tr><th scope="col">班別</th><th v-for="day in days" scope="col" :class="{today:day===today}"><b class="date-number">{{md(day)}}</b> <span class="muted">週{{weekdays[(new Date(day).getUTCDay()+6)%7]}}</span><span class="segments" role="img" :aria-label="dayLabel(day)"><span v-for="s in dayShifts(day)" :class="[color(s.name),{short:s.short,zero:!s.demand}]"></span></span></th></tr></thead>
                       <tbody><tr v-for="r in slots"><th scope="row" :class="color(r.type)"><div class="slot-type"><b>{{r.type}}</b><small>{{workspace.types.find(t=>t.name===r.type)?.time}}</small><small v-if="sameDemand(r.cells)">每格需 {{r.cells[0]?.demand}} 人</small></div></th><td v-for="c in r.cells"><div class="slot-cell" :class="[color(r.type),{unfilled:c.missing}]">
                         <div class="slot-count" :class="!c.demand?'muted':c.missing?'danger-text':'success-text'">{{!c.demand?'不需排班':c.assigned+' / '+c.demand+' 人'+(c.missing?' · 缺 '+c.missing:' ✓')+(c.assigned>c.demand?' · 超額':'')}}<span v-if="removedNames(c.shiftId)"> · {{removedNames(c.shiftId)}}請假</span><i v-if="c.demand" aria-hidden="true"></i></div>
                         <span v-for="p in c.workers.filter(matches)" class="person-chip" :class="{temporary:p.manual,'pending-person':leaveFor(p.id,c.date)?.status==='pending'}" :title="personLabel(p)+'，本週已排 '+workload.find(w=>w.name===p.id)?.assigned+' 班'"><span class="chip-avatar" aria-hidden="true">{{p.initial}}</span>{{p.name}} <small v-if="p.code">{{p.code}}</small><span v-if="p.dup" class="duplicate">同名</span><small v-if="p.manual">暫排</small><small v-if="leaveFor(p.id,c.date)?.status==='pending'">・假待審</small></span>
@@ -148,7 +148,7 @@
                     </table>
                   </div>
                   <p v-if="view==='slots'" class="leave-notice">請假資料目前只存在這個頁面，尚未儲存到伺服器；重新整理後會清除。重新產生班表後仍會套用。</p>
-                  <form v-if="manager&&leaveForm" @submit.prevent="saveLeave"><h3>{{leaveForm.date}} 登記請假</h3><label>員工<select id="leave-worker" v-model="leaveForm.worker_id" required><option v-for="p in identities" :value="p.id">{{personLabel(p)}}</option></select></label><label>假別<select v-model="leaveForm.kind"><option v-for="kind in ['特休','事假','病假','其他']">{{kind}}</option></select></label><label>狀態<select v-model="leaveForm.status"><option value="approved">已核准</option><option value="pending">待審</option></select></label><button class="primary">登記請假</button><button type="button" @click="leaveForm=null">取消</button></form>
+                  <form v-if="manager&&leaveForm" @submit.prevent="saveLeave"><h3>{{dayWeek(leaveForm.date)}} 登記請假</h3><label>員工<select id="leave-worker" v-model="leaveForm.worker_id" required><option v-for="p in identities" :value="p.id">{{personLabel(p)}}</option></select></label><label>假別<select v-model="leaveForm.kind"><option v-for="kind in ['特休','事假','病假','其他']">{{kind}}</option></select></label><label>狀態<select v-model="leaveForm.status"><option value="approved">已核准</option><option value="pending">待審</option></select></label><button class="primary">登記請假</button><button type="button" @click="leaveForm=null">取消</button></form>
                   <div v-if="!result||step" class="empty"><h3>{{step?.text||'尚未產生本週班表'}}</h3><p v-if="manager">{{step?'請先完成以下資料，再產生班表。':'按上方「產生班表」，結果會自動儲存。'}}</p><div v-if="manager" class="actions"><a v-if="step" class="button-link primary" :href="'#'+step.page">{{step.action}}</a><button v-if="completelyEmpty" @click="demo">載入示範資料</button></div></div>
                   <div class="legend" aria-label="班別顏色圖例"><span v-for="t in workspace.types" :class="shiftColor(t.color)"><span class="color-chip" aria-hidden="true"></span>{{t.name}} {{t.time}}</span></div>
                 </section>
@@ -174,7 +174,7 @@
                   <template v-if="result">
                     <ul v-if="shortages.length">
                       <li v-for="s in shortages" :key="s.id">
-                        {{s.date}} {{s.name}}：需求 {{s.demand}} 人，已排 {{s.assigned}} 人，缺 {{s.missing}} 人<span v-if="removedNames(s.id)">（{{removedNames(s.id)}}請假）</span>
+                        {{dayWeek(s.date)}} {{s.name}}：需求 {{s.demand}} 人，已排 {{s.assigned}} 人，缺 {{s.missing}} 人<span v-if="removedNames(s.id)">（{{removedNames(s.id)}}請假）</span>
                       </li>
                     </ul>
                   </template>
@@ -182,7 +182,7 @@
                     <p>請到員工頁增加可上班的人員，或到需求頁調整需求人數。</p>
                     <ul>
                       <li v-for="s in missing">
-                        {{s.date}} {{s.id.slice(11)}}：需求 {{s.demand}}
+                        {{dayWeek(s.date)}} {{s.id.slice(11)}}：需求 {{s.demand}}
                         人，可用 {{s.available}} 人，缺 {{s.missing}} 人
                       </li>
                     </ul>
@@ -250,7 +250,7 @@
                 <p v-if="workspace.workers.length&&!filteredWorkers.length">
                   找不到符合的員工，請調整搜尋文字。
                 </p>
-                <form v-if="manager&&workerForm" @submit.prevent="submitWorker">
+                <form v-if="manager&&workerForm" id="worker-form" @submit.prevent="submitWorker">
                   <h3>員工資料</h3>
                   <label>
                     姓名
@@ -338,7 +338,7 @@
                     </tbody>
                   </table>
                 </div>
-                <form v-if="manager&&typeForm" @submit.prevent="submitType">
+                <form v-if="manager&&typeForm" id="type-form" @submit.prevent="submitType">
                   <h3>班別資料</h3>
                   <label>
                     班別名稱
@@ -413,7 +413,7 @@
                     <thead>
                       <tr>
                         <th>班別</th>
-                        <th v-for="day in days">{{day.slice(5).replace("-", "/")}} <span class="muted">週{{weekdays[(new Date(day).getUTCDay() + 6) % 7]}}</span></th>
+                        <th v-for="day in days">{{md(day)}} <span class="muted">週{{weekdays[(new Date(day).getUTCDay() + 6) % 7]}}</span></th>
                       </tr>
                     </thead>
                     <tbody>

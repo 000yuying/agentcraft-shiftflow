@@ -443,7 +443,7 @@ test("可行結果套用請假後列出實際缺額與原因，補滿後才顯�
   ];
   let html = await render();
   assert.doesNotMatch(html, /所有需求均已完整滿足/);
-  assert.match(html, /2026-12-07 早班：需求 1 人，已排 0 人，缺 1 人/);
+  assert.match(html, /12\/07 週一 早班：需求 1 人，已排 0 人，缺 1 人/);
   assert.ok(html.includes("（" + worker.id + "請假）"));
   await s.openCandidates(shift.id);
   await s.assignPerson(s.people.value[0]);
