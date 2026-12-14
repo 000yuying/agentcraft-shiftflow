@@ -46,21 +46,23 @@ def install(app, frontend):
     @app.middleware('http')
     async def protect(request: Request, call_next):
         path = request.url.path
-        protected = path == '/' or (path.startswith('/api/schedules') or path == '/api/workspace') or path in ('/api/auth/me', '/api/auth/logout')
+        protected = path == '/' or (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) or path in ('/api/auth/me', '/api/auth/logout')
         user = None
         if protected:
             user = await run_in_threadpool(auth.session, request.cookies.get(auth.COOKIE, ''))
             if not user:
                 return RedirectResponse('/login', status_code=303) if path == '/' else JSONResponse({'error': '請先登入。'}, status_code=401)
             request.state.user = dict(user)
+        if path.startswith('/api/staff') and user and user['role'] != 'manager':
+            return JSONResponse({'error': '需要排班管理者權限。'}, status_code=403)
         if request.method not in ('GET', 'HEAD', 'OPTIONS'):
             if not valid_origin(request):
                 return JSONResponse({'error': '僅允許同來源操作。'}, status_code=403)
             if user and not hmac.compare_digest(request.headers.get('x-csrf-token', ''), user['csrf']):
                 return JSONResponse({'error': '請重新整理後再試。'}, status_code=403)
-            if (path.startswith('/api/schedules') or path == '/api/workspace') and user and user['role'] != 'manager':
+            if (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) and user and user['role'] != 'manager':
                 return JSONResponse({'error': '需要排班管理者權限。'}, status_code=403)
-            if path in WRITE_PATHS:
+            if path in WRITE_PATHS or path.startswith('/api/staff'):
                 wait = limiter.check(client_ip(request, networks))
                 if wait:
                     return JSONResponse({'error': f'操作太頻繁，請 {wait} 秒後再試。'}, status_code=429, headers={'Retry-After': str(wait)})

@@ -180,6 +180,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
           }
         ]
       }
@@ -452,6 +465,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
           }
         ],
         "requestBody": {
@@ -494,6 +520,47 @@
           {
             "localSession": []
           }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          }
         ]
       }
     },
@@ -526,7 +593,48 @@
             "localSession": []
           }
         ],
-        "summary": "讀取共用工作區與最新產生結果"
+        "summary": "讀取共用工作區與最新產生結果",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          }
+        ]
       },
       "put": {
         "responses": {
@@ -613,6 +721,45 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
+          },
+          {
+            "in": "query",
+            "name": "identity",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "code"
+              ],
+              "default": "name"
+            },
+            "description": "name：舊介面相容姓名（同名時加編號）；code：固定員工編號。請假 worker_id 應使用 code，舊頁面內暫存請假仍使用相容姓名。"
           }
         ],
         "requestBody": {
@@ -712,6 +859,468 @@
             }
           }
         }
+      }
+    },
+    "/api/staff/options": {
+      "get": {
+        "summary": "讀取職別、僱用類型與技能選項",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffOptions"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要既有 manager 權限，職別不影響授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/api/staff": {
+      "get": {
+        "summary": "搜尋員工；僅管理者可讀取聯絡資料",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要既有 manager 權限，職別不影響授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "default": ""
+            }
+          },
+          {
+            "in": "query",
+            "name": "employment_type",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "正職",
+                "兼職",
+                "工讀"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unlinked",
+                "invited",
+                "active",
+                "disabled"
+              ]
+            }
+          }
+        ],
+        "description": "q 比對姓名、編號或手機末三碼。total 為篩選後筆數；前端可讀取全部名單計算各篩選數量。"
+      },
+      "post": {
+        "summary": "建立員工並配置不可變更的編號",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要既有 manager 權限，職別不影響授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "員工資料不正確，或嘗試停用目前登入者自己的帳號／最後一個可登入的管理者帳號；回傳 {\"error\": \"中文訊息\"}，整筆交易不寫入。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRecord"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/{code}": {
+      "get": {
+        "summary": "讀取員工詳細資料",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRecord"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要既有 manager 權限，職別不影響授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "summary": "完整取代員工設定；編號不可修改，職別不變更權限",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要既有 manager 權限，職別不影響授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "員工資料不正確，或嘗試停用目前登入者自己的帳號／最後一個可登入的管理者帳號；回傳 {\"error\": \"中文訊息\"}，整筆交易不寫入。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/staff/{code}/history": {
+      "get": {
+        "summary": "讀取異動時間、操作者及欄位名稱（不複製聯絡資料）",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "請先登入或帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffHistory"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要既有 manager 權限，職別不影響授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     }
   },
@@ -965,6 +1574,19 @@
                   },
                   "maxItems": 7,
                   "uniqueItems": true
+                },
+                "code": {
+                  "anyOf": [
+                    {
+                      "pattern": "^E-[0-9]{3,6}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "title": "Code"
                 }
               },
               "required": [
@@ -1028,7 +1650,7 @@
           "types",
           "demand"
         ],
-        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。"
+        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。"
       },
       "WorkspaceWrite": {
         "type": "object",
@@ -1075,6 +1697,766 @@
           "workspace",
           "result"
         ]
+      },
+      "Document": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "default": "document",
+            "enum": [
+              "certificate",
+              "consent",
+              "document"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "default": "missing",
+            "enum": [
+              "missing",
+              "pending",
+              "valid",
+              "expired",
+              "signed",
+              "unsigned"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Valid Until"
+          },
+          "signed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Signed On"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Document",
+        "type": "object"
+      },
+      "StaffInput": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "pattern": "^E-[0-9]{3,6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Code"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "max": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "types": {
+            "items": {
+              "maxLength": 69,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 14,
+            "title": "Types",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "title": "Days",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "店長",
+                  "副店長",
+                  "正職",
+                  "兼職",
+                  "工讀"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Role"
+          },
+          "employment_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "正職",
+                  "兼職",
+                  "工讀"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Employment Type"
+          },
+          "skills": {
+            "additionalProperties": {
+              "enum": [
+                "未具備",
+                "學習中",
+                "可獨立",
+                "可帶人"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 30,
+            "propertyNames": {
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "title": "Skills",
+            "type": "object"
+          },
+          "home_store": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Home Store"
+          },
+          "available_stores": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Available Stores",
+            "type": "array"
+          },
+          "hired_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hired On"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Email"
+          },
+          "emergency_contact": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Emergency Contact"
+          },
+          "emergency_phone": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Emergency Phone"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            },
+            "maxItems": 30,
+            "title": "Documents",
+            "type": "array"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Login At",
+            "description": "伺服器管理；輸入值忽略。未連結帳號或尚未登入為 null。"
+          },
+          "account_username": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Username"
+          },
+          "account_status": {
+            "default": "unlinked",
+            "enum": [
+              "unlinked",
+              "invited",
+              "active",
+              "disabled"
+            ],
+            "title": "Account Status",
+            "type": "string"
+          },
+          "notification_channels": {
+            "items": {
+              "enum": [
+                "app",
+                "sms",
+                "email"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Notification Channels",
+            "type": "array"
+          },
+          "weekly_hours_limit": {
+            "anyOf": [
+              {
+                "maximum": 168,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Weekly Hours Limit"
+          },
+          "monthly_overtime_limit": {
+            "anyOf": [
+              {
+                "maximum": 744,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Monthly Overtime Limit"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "max",
+          "types",
+          "days"
+        ],
+        "title": "StaffInput",
+        "type": "object"
+      },
+      "StaffRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^E-[0-9]{3,6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "max": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "types": {
+            "items": {
+              "maxLength": 69,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 14,
+            "title": "Types",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "title": "Days",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "店長",
+                  "副店長",
+                  "正職",
+                  "兼職",
+                  "工讀"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Role"
+          },
+          "employment_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "正職",
+                  "兼職",
+                  "工讀"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Employment Type"
+          },
+          "skills": {
+            "additionalProperties": {
+              "enum": [
+                "未具備",
+                "學習中",
+                "可獨立",
+                "可帶人"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 30,
+            "propertyNames": {
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "title": "Skills",
+            "type": "object"
+          },
+          "home_store": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Home Store"
+          },
+          "available_stores": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Available Stores",
+            "type": "array"
+          },
+          "hired_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hired On"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Email"
+          },
+          "emergency_contact": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Emergency Contact"
+          },
+          "emergency_phone": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Emergency Phone"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/Document"
+            },
+            "maxItems": 30,
+            "title": "Documents",
+            "type": "array"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Login At"
+          },
+          "account_username": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Account Username"
+          },
+          "account_status": {
+            "default": "unlinked",
+            "enum": [
+              "unlinked",
+              "invited",
+              "active",
+              "disabled"
+            ],
+            "title": "Account Status",
+            "type": "string"
+          },
+          "notification_channels": {
+            "items": {
+              "enum": [
+                "app",
+                "sms",
+                "email"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Notification Channels",
+            "type": "array"
+          },
+          "weekly_hours_limit": {
+            "anyOf": [
+              {
+                "maximum": 168,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Weekly Hours Limit"
+          },
+          "monthly_overtime_limit": {
+            "anyOf": [
+              {
+                "maximum": 744,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Monthly Overtime Limit"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "max",
+          "types",
+          "days"
+        ],
+        "title": "StaffRecord",
+        "type": "object"
+      },
+      "StaffList": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffRecord"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "StaffHistory": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "code",
+                "at",
+                "actor",
+                "fields",
+                "changes"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "changes": {
+                  "type": "object",
+                  "description": "非聯絡欄位的修改前後值；個資欄位只提供 fields 欄位名稱。",
+                  "additionalProperties": {
+                    "type": "object",
+                    "required": [
+                      "before",
+                      "after"
+                    ],
+                    "properties": {
+                      "before": {},
+                      "after": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "StaffOptions": {
+        "type": "object",
+        "required": [
+          "roles",
+          "employment_types",
+          "skills",
+          "skill_levels"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "employment_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skill_levels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   },

@@ -13,6 +13,7 @@ class Record(BaseModel):
 
 
 class Worker(Record):
+    code: Annotated[str, StringConstraints(pattern=r"^E-[0-9]{3,6}$")] | None = None
     name: Name
     max: Count
     types: Annotated[list[TypeName], Field(max_length=14)]
@@ -52,7 +53,7 @@ class Workspace(Record):
     @model_validator(mode='after')
     def references(self):
         names = {t.name for t in self.types}
-        if len(names) != len(self.types) or len({w.name for w in self.workers}) != len(self.workers):
+        if len(names) != len(self.types) or len({w.code or w.name for w in self.workers}) != len(self.workers):
             raise ValueError('名稱不可重複')
         if any(not set(w.types) <= names for w in self.workers):
             raise ValueError('員工班別不存在')
@@ -65,7 +66,7 @@ class Workspace(Record):
         shifts = [{'id': f'{day}_{t.name}', 'date': day, 'demand': self.demand.get(f'{day}_{t.name}', 0)}
                   for day in self.days() for t in self.types]
         return {'shifts': shifts, 'workers': [
-            {'id': w.name, 'max_shifts': min(w.max, len(shifts)), 'available': [s['id'] for s in shifts
+            {'id': w.code or w.name, 'max_shifts': min(w.max, len(shifts)), 'available': [s['id'] for s in shifts
              if s['id'][11:] in w.types and date.fromisoformat(s['date']).weekday() in w.days]}
             for w in self.workers]}
 

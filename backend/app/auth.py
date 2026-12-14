@@ -27,6 +27,8 @@ def database():
         CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, csrf TEXT NOT NULL, expires REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, failures INTEGER NOT NULL, until REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, result TEXT);
+        CREATE TABLE IF NOT EXISTS staff (code TEXT PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS staff_history (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, fields TEXT NOT NULL, changes TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, result TEXT NOT NULL);
         ''')
         yield connection
@@ -76,7 +78,8 @@ def login(username, password, ip):
         user = db.execute('SELECT * FROM users WHERE username=?', (username,)).fetchone()
         salt = user['salt'] if user else '00' * 16
         hashed = password_hash(password, salt)
-        if not user or not hmac.compare_digest(hashed, user['password_hash']):
+        disabled = db.execute("SELECT 1 FROM staff WHERE json_extract(data, '$.account_username')=? AND json_extract(data, '$.account_status')='disabled'", (username,)).fetchone()
+        if not user or disabled or not hmac.compare_digest(hashed, user['password_hash']):
             for key in keys:
                 db.execute('''INSERT INTO attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET
                 failures=CASE WHEN until <= ? THEN 1 ELSE failures+1 END,
@@ -86,10 +89,15 @@ def login(username, password, ip):
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         db.execute('DELETE FROM sessions WHERE expires <= ?', (now,))
         db.execute('INSERT INTO sessions VALUES (?,?,?,?)', (digest(token), username, csrf, now + SESSION_SECONDS))
+        from datetime import datetime, timezone
+        db.execute("UPDATE staff SET data=json_set(data, '$.last_login_at', ?) WHERE json_extract(data, '$.account_username')=?",
+                   (datetime.now(timezone.utc).isoformat(), username))
         return token, 200
 
 
 def session(token):
     with database() as db:
         return db.execute('''SELECT users.username, users.role, sessions.csrf FROM sessions
-        JOIN users USING(username) WHERE token_hash=? AND expires>?''', (digest(token), time.time())).fetchone()
+        JOIN users USING(username) WHERE token_hash=? AND expires>?
+        AND NOT EXISTS (SELECT 1 FROM staff WHERE json_extract(data, '$.account_username')=users.username
+                        AND json_extract(data, '$.account_status')='disabled')''', (digest(token), time.time())).fetchone()

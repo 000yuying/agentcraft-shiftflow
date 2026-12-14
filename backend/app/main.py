@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
@@ -44,7 +45,7 @@ def vue_script():
     return FileResponse(FRONTEND / "node_modules/vue/dist/vue.esm-browser.prod.js", media_type="text/javascript")
 
 @app.post("/api/schedules/solve")
-async def solve(request: Request):
+async def solve(request: Request, identity: Literal['name', 'code'] = 'name'):
     chunks = bytearray()
     async for chunk in request.stream():
         chunks.extend(chunk)
@@ -53,13 +54,18 @@ async def solve(request: Request):
     try:
         import json
         payload = json.loads(chunks)
-        return await run_in_threadpool(solve_schedule, payload)
+        from . import staff
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            payload, mapping = staff.normalize_schedule(db, payload)
+        result = await run_in_threadpool(solve_schedule, payload)
+        return staff.remap_result(result, mapping) if identity == 'name' else result
     except (ValueError, UnicodeDecodeError):
         return JSONResponse(status_code=422, content={"error": "排班需求格式或限制不正確，請檢查人員、班別及日期。"})
 
 
 @app.post("/api/schedules/save")
-async def save_schedule(request: Request):
+async def save_schedule(request: Request, identity: Literal['name', 'code'] = 'name'):
     import json
     chunks = bytearray()
     async for chunk in request.stream():
@@ -68,6 +74,10 @@ async def save_schedule(request: Request):
             return JSONResponse(status_code=413, content={"error": "輸入超過 128 KiB"})
     try:
         payload = json.loads(chunks)
+        from . import staff
+        with database() as db:
+            db.execute('BEGIN IMMEDIATE')
+            payload, _ = staff.normalize_schedule(db, payload)
         result = await run_in_threadpool(solve_schedule, payload)
         if result['status'] != 'feasible':
             raise ValueError()
@@ -79,11 +89,22 @@ async def save_schedule(request: Request):
 
 
 @app.get("/api/schedules/latest")
-def latest_schedule():
+def latest_schedule(identity: Literal['name', 'code'] = 'name'):
     import json
     with database() as db:
+        from . import staff
+        db.execute('BEGIN IMMEDIATE')
+        staff.migrate(db)
         row = db.execute('SELECT payload, result FROM schedules WHERE id=1').fetchone()
-        return {"payload": json.loads(row['payload']), "result": json.loads(row['result'])} if row else {"payload": None, "result": None}
+        if not row:
+            return {'payload': None, 'result': None}
+        payload, result = json.loads(row['payload']), json.loads(row['result'])
+        if identity == 'name':
+            mapping = staff.aliases(staff.records(db))
+            for w in payload.get('workers', []):
+                w['id'] = mapping.get(w['id'], w['id'])
+            result = staff.remap_result(result, mapping)
+        return {'payload': payload, 'result': result}
 
 
 @app.get("/tokens.css", include_in_schema=False)
@@ -128,33 +149,29 @@ if os.environ.get("SHIFTFLOW_ENV", "development").strip().lower() != "production
         )
 
 
+from . import staff
+from .staff_http import install as install_staff, read_body, BodyTooLarge
+install_staff(app)
+
+
 @app.get('/api/workspace')
-def read_workspace():
-    import json
+def read_workspace(identity: Literal['name', 'code'] = 'name'):
     with database() as db:
-        row = db.execute('SELECT data, result FROM workspace WHERE id=1').fetchone()
-    return {'workspace': json.loads(row['data']), 'result': json.loads(row['result']) if row['result'] else None} if row else {'workspace': None, 'result': None}
+        db.execute('BEGIN IMMEDIATE')
+        data, result = staff.migrate(db)
+        return staff.present(data, result, identity)
 
 
 @app.put('/api/workspace')
-async def write_workspace(request: Request):
-    import json
+async def write_workspace(request: Request, identity: Literal['name', 'code'] = 'name'):
     from .workspace import WorkspaceWrite
-    chunks = bytearray()
-    async for chunk in request.stream():
-        chunks.extend(chunk)
-        if len(chunks) > 128 * 1024:
-            return JSONResponse(status_code=413, content={'error': '輸入超過 128 KiB'})
     try:
-        value = WorkspaceWrite.model_validate_json(chunks)
-        workspace = value.workspace.model_dump()
-        result = await run_in_threadpool(solve_schedule, value.workspace.payload()) if value.generate else None
+        value = WorkspaceWrite.model_validate_json(await read_body(request))
+        return await run_in_threadpool(staff.write_workspace, value, request.state.user['username'], identity)
+    except BodyTooLarge:
+        return JSONResponse(status_code=413, content={'error': '輸入超過 128 KiB'})
     except (ValueError, UnicodeDecodeError, OverflowError):
         return JSONResponse(status_code=422, content={'error': '工作資料格式不正確，請檢查員工、班別、需求與日期。'})
-    with database() as db:
-        db.execute('INSERT OR REPLACE INTO workspace VALUES (1,?,?)',
-                   (json.dumps(workspace), json.dumps(result) if result else None))
-    return {'workspace': workspace, 'result': result}
 
 
 # 只為瀏覽器的非 API 404 提供頁面，保留框架原有 JSON 錯誤契約。
