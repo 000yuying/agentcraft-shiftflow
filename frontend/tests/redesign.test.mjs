@@ -196,7 +196,7 @@ test("已核准請假移出所有當日指派及暫排，待審保留、缺額�
 });
 
 // 不啟動服務：執行真實 setup、Vue SSR 樣板及操作，HTTP 僅記錄既有契約。
-async function loadApp(role = "manager", onlyOne = false) {
+async function loadApp(role = "manager", onlyOne = false, options = {}) {
   const html = await readFile(
     new URL("../index.html", import.meta.url),
     "utf8",
@@ -226,8 +226,10 @@ async function loadApp(role = "manager", onlyOne = false) {
     setItem() {},
   };
   globalThis.confirm = () => true;
-  globalThis.fetch = async (path, options) => {
-    calls.push({ path, options });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: options.online !== false } });
+  globalThis.fetch = async (path, requestOptions) => {
+    calls.push({ path, options: requestOptions });
+    if (path === "/api/workspace" && options.failLoad) throw Error("讀取失敗");
     return {
       ok: true,
       json: async () =>
@@ -552,4 +554,72 @@ test("手機工時與班數分段保持完整，姓名欄與請假表頭保留�
   assert.match(mobile, /\.calendar \.worker-summary-part \{ white-space:nowrap; \}/);
   assert.match(mobile, /\.workers-table th:first-child \{ width:64px; \}/);
   assert.match(mobile, /\.slot-calendar \.leave-row th \{ padding-inline:8px!important;/);
+});
+
+
+test("載入失敗時四頁與兩種角色只呈現單一失敗卡，重試期間停用並於成功後恢復", async () => {
+  for (const role of ["manager", "viewer"]) {
+    const options = { failLoad: true };
+    const { state: s, render } = await loadApp(role, false, options);
+    for (const page of ["schedule", "workers", "types", "demand"]) {
+      s.page.value = page;
+      const html = await render();
+      const main = html.split('<main id="main"')[1].split('</main>')[0];
+      assert.match(main, /不代表資料已遺失/);
+      assert.equal([...main.matchAll(/role="alert"/g)].length, 1);
+      assert.doesNotMatch(main, /還沒有|<form|<fieldset|載入示範資料|人力不足|新增/);
+      assert.doesNotMatch(html, /✓ 已儲存/);
+    }
+    let finish;
+    globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+    const retry = s.loadWorkspace();
+    assert.match(await render(), /disabled aria-busy="true">正在重新載入…/);
+    finish({ ok: true, json: async () => ({ workspace: null, result: null }) });
+    await retry;
+    assert.equal(s.loaded.value, true);
+    assert.equal(s.error.value, "");
+    assert.match(await render(), /<fieldset/);
+  }
+});
+
+test("離線初值與事件更新提示，恢復連線只在保存成功後顯示已儲存", async () => {
+  const { state: s, render, listeners, calls } = await loadApp("manager", false, { online: false });
+  assert.equal(s.saveStatus.value, "目前離線");
+  assert.match(await render(), /目前離線。修改尚未儲存到伺服器/);
+  s.workspace.value.workers[0].max = 4;
+  assert.equal(s.saveStatus.value, "離線，尚未儲存");
+  await s.retrySave();
+  assert.equal(calls.filter((c) => c.options?.method === "PUT").length, 0);
+  let finish;
+  globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+  const reconnect = listeners.online[0]();
+  assert.equal(s.saveStatus.value, "儲存中…");
+  assert.doesNotMatch(await render(), /目前離線。/);
+  finish({ ok: false, json: async () => ({}) });
+  await reconnect;
+  assert.equal(s.saveStatus.value, "儲存失敗，重試");
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+  await listeners.online[0]();
+  assert.equal(s.saveStatus.value, "已儲存");
+  listeners.offline[0]();
+  assert.equal(s.saveStatus.value, "目前離線");
+  assert.doesNotMatch(await render(), /✓ 已儲存/);
+  const viewer = await loadApp("viewer", false, { online: false });
+  assert.match(await viewer.render(), /目前離線，畫面可能不是最新資料。/);
+  await viewer.listeners.online[0]();
+  assert.doesNotMatch(await viewer.render(), /目前離線/);
+});
+
+
+test("404 頁沿用品牌、絕對資產路徑、外觀偏好與指定導覽文案", async () => {
+  const html = await readFile(new URL("../404.html", import.meta.url), "utf8");
+  const login = await readFile(new URL("../login.html", import.meta.url), "utf8");
+  assert.ok(html.includes(login.match(/<p class="brand">.*<\/p>/)[0]));
+  for (const asset of ["/tokens.css", "/app.css", "/theme.js"]) assert.ok(html.includes('"' + asset + '"'));
+  for (const text of ["找不到這個頁面", "連結可能打錯，或頁面已經移除。可以回到本週班表，或從選單重新進入。", "回上一頁", "錯誤代碼 404"]) assert.ok(html.includes(text));
+  assert.match(html, /href="\/">回到本週班表/);
+  assert.match(html, /history.back\(\)/);
+  const css = (await readFile(new URL("../app.css", import.meta.url), "utf8")).split("/* 不存在的頁面")[1];
+  assert.match(css, /min-height:44px; min-width:44px/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
 });

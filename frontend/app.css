@@ -885,3 +885,12 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
   .types-table .shift { max-width:100%; padding-inline:4px; white-space:normal; overflow-wrap:anywhere; }
   .types-table .color-chip { margin-inline-end:4px; }
 }
+
+/* 不存在的頁面沿用登入品牌與既有色彩。 */
+.not-found { box-sizing:border-box; width:100%; max-width:480px; min-width:0; text-align:center; }
+.not-found .brand { justify-content:center; }
+.not-found-icon { display:grid; place-items:center; width:64px; height:64px; margin:28px auto; border-radius:16px; background:var(--ac-track); color:var(--ac-brand-text); font-size:32px; font-weight:700; }
+.not-found p { color:var(--ac-muted); overflow-wrap:anywhere; }
+.not-found-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:28px 0; }
+.not-found-actions a, .not-found-actions button { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-height:44px; min-width:44px; padding:12px 16px; text-decoration:none; border-radius:10px; }
+.not-found small { color:var(--ac-muted); }

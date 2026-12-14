@@ -62,3 +62,21 @@
 - 檢視 1440 淺色／深色、1024、390 寬度的「依員工」與「依時段」：缺人警示、分段條、未排班次、覆蓋率卡片、抽屜、排入後「暫排」與覆蓋率 95%→100% 更新皆正確；登記一筆已核准、一筆待審請假後，已核准者移出並留下「＋ 補人」空位、說明卡列出「（黃以安請假）」，待審者標「假待審」。
 - 抽查發現請假 chip 的「移除」按鈕壓到文字，已改為 flex 換行。
 - 未驗證：真實後端存取、實際鍵盤 Tab 流程、列印預覽、axe 無障礙掃描。
+
+## 載入失敗、404 與離線缺陷修正（2026-12-14）
+
+本輪只修正指定缺陷，未改版、未新增相依，未修改鎖定工程規範；未 commit、push、合併或發布。
+
+- 未成功載入工作區時，四頁的 main 僅顯示單一失敗卡與重試按鈕，說明本次讀取失敗不代表資料遺失。管理者與檢視者皆不顯示空狀態或操作內容；重試中停用按鈕，成功後清除錯誤並恢復正常畫面。
+- 新增 frontend/404.html；僅當 404 請求 Accept 包含 text/html，且路徑不是 /api 或 /api/ 開頭時提供 HTML。其餘維持 JSON；採例外處理，不新增路由、不改 OpenAPI。資產使用根目錄絕對路徑，沿用登入 Logo、既有 token 與 theme.js 深淺色偏好。
+- 以 navigator.onLine 初始化並監聽 online／offline；離線時移除已儲存勾選與成功樣式、依有無修改顯示狀態，main 提供角色對應警示。離線修改保留自動儲存佇列，恢復連線後呼叫 saver.flush()，成功才顯示已儲存。測試環境未提供 navigator 時仍可運作。
+- 回歸測試：frontend/tests/redesign.test.mjs 涵蓋四頁／兩角色、重試停用與成功、離線初值及恢復連線保存成功／失敗、404 品牌與絕對路徑；backend/tests/test_not_found.py 涵蓋深層 404、API／非瀏覽器 JSON、靜態資產及既有服務路由。
+
+實際驗證：
+
+- `npm --prefix frontend test`：38 項通過。
+- 於 backend 使用既有 Python 隔離環境執行 `python -m pytest -q`：87 項通過、2 項失敗。失敗僅限原有 PostgreSQL 測試，原因為未設定 DATABASE_URL；未新增套件。
+- `node scripts/check-standard.mjs` 與 `node workspace-packages/engineering-standard/scripts/check.mjs`：通過；這僅證明規範一致性。
+- `git diff --check`：通過。
+- 390px／深淺色真實 Chromium 驗證未完成：沙箱 MachPort 權限阻擋啟動，升權重試回傳 `approval request failed`，未宣稱視覺或人工驗收通過。
+- Portal workspace-management 全域索引位於本輪可寫範圍之外，未修改；待具權限的交接者同步本節結果。

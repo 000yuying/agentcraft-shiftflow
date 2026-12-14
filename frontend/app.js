@@ -227,15 +227,36 @@ const workspaceApp = {
     }
     route();
     addEventListener("hashchange", route);
-    const saveStatus = ref("已儲存"),
+    const storedStatus = ref(""),
+      online = ref(globalThis.navigator?.onLine !== false),
+      loading = ref(false),
       loaded = ref(false),
       legacy = ref(null);
+    const saveStatus = computed(() => {
+      if (!online.value)
+        return !manual.value.length && !leaves.value.length &&
+          (storedStatus.value === "已儲存" || !storedStatus.value)
+          ? "目前離線"
+          : "離線，尚未儲存";
+      return loaded.value ? storedStatus.value : "";
+    });
     const saver = createAutosave(
-      (value) => api("/api/workspace", { workspace: value }, "PUT"),
       (value) => {
-        saveStatus.value = value;
+        if (!online.value) throw Error("目前離線");
+        return api("/api/workspace", { workspace: value }, "PUT");
+      },
+      (value) => {
+        storedStatus.value = value;
       },
     );
+    // 恢復連線後補送尚未保存的工作資料。
+    addEventListener("offline", () => {
+      online.value = false;
+    });
+    addEventListener("online", async () => {
+      online.value = true;
+      if (manager && loaded.value && saver.dirty()) await saver.flush();
+    });
     const step = computed(() => workspaceStep(workspace.value));
     const completelyEmpty = computed(
       () =>
@@ -253,6 +274,8 @@ const workspaceApp = {
       return saver.flush();
     }
     async function loadWorkspace() {
+      if (loading.value) return;
+      loading.value = true;
       try {
         const saved = await api("/api/workspace");
         if (saved.workspace) workspace.value = saved.workspace;
@@ -266,9 +289,12 @@ const workspaceApp = {
           } catch {}
         }
         loaded.value = true;
+        storedStatus.value = "已儲存";
         error.value = "";
       } catch {
-        error.value = "無法載入工作資料，請重試。";
+        error.value = "這次無法讀取工作資料，不代表資料已遺失，請重試。";
+      } finally {
+        loading.value = false;
       }
     }
     function importLegacy() {
@@ -562,14 +588,14 @@ const workspaceApp = {
         toPayload(workspace.value);
         if (!(await saver.flush()))
           throw Error("工作資料尚未儲存，請先重試儲存。");
-        saveStatus.value = "儲存中…";
+        storedStatus.value = "儲存中…";
         const saved = await api(
           "/api/workspace",
           { workspace: workspace.value, generate: true },
           "PUT",
         );
         result.value = saved.result;
-        saveStatus.value = "已儲存";
+        storedStatus.value = "已儲存";
         if (result.value.status === "unknown")
           error.value =
             "這次未能在時間內排出班表，請再試一次，或到需求頁減少需求。";
@@ -579,7 +605,7 @@ const workspaceApp = {
         else notice.value = "班表已產生並自動儲存。";
       } catch (e) {
         error.value = e.message || "連線失敗，請稍後再試。";
-        if (!saver.dirty()) saveStatus.value = "已儲存";
+        if (!saver.dirty()) storedStatus.value = "已儲存";
       } finally {
         clearTimeout(timer);
         slow.value = false;
@@ -774,6 +800,8 @@ const workspaceApp = {
       demo,
       solve,
       saveStatus,
+      online,
+      loading,
       retrySave,
       loaded,
       loadWorkspace,

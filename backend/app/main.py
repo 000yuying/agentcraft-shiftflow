@@ -155,3 +155,17 @@ async def write_workspace(request: Request):
         db.execute('INSERT OR REPLACE INTO workspace VALUES (1,?,?)',
                    (json.dumps(workspace), json.dumps(result) if result else None))
     return {'workspace': workspace, 'result': result}
+
+
+# 只為瀏覽器的非 API 404 提供頁面，保留框架原有 JSON 錯誤契約。
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.exception_handlers import http_exception_handler
+
+
+@app.exception_handler(StarletteHTTPException)
+async def browser_not_found(request: Request, exc: StarletteHTTPException):
+    path = request.url.path
+    if (exc.status_code == 404 and "text/html" in request.headers.get("accept", "").lower()
+            and path != "/api" and not path.startswith("/api/")):
+        return FileResponse(FRONTEND / "404.html", status_code=404, media_type="text/html")
+    return await http_exception_handler(request, exc)

@@ -88,15 +88,20 @@
             </div>
           </header>
           <main id="main" tabindex="-1">
+            <section v-if="!loaded" class="card empty" role="alert">
+              <p>{{error}}</p>
+              <button @click="loadWorkspace" :disabled="loading" :aria-busy="loading">
+                {{loading ? '正在重新載入…' : '重新載入工作資料'}}
+              </button>
+            </section>
+            <template v-else>
+            <p v-if="!online" role="alert" class="alert">{{manager ? '目前離線。修改尚未儲存到伺服器，請不要關閉或重新整理頁面，恢復連線後會自動儲存。' : '目前離線，畫面可能不是最新資料。'}}</p>
             <p v-if="!manager" class="banner">
               檢視者：工作資料與班表由管理者建立
             </p>
             <p v-if="error" role="alert" class="alert">{{error}}</p>
             <p v-if="notice" role="status" :class="manual.length ? 'sr-only' : 'success'">{{notice}}</p>
             <p v-if="slow" role="status">正在檢查人員可用時段與需求，請稍候…</p>
-            <button v-if="!loaded" @click="loadWorkspace">
-              重新載入工作資料
-            </button>
             <section v-if="manager&&legacy" class="card">
               <p>發現這台瀏覽器的舊資料，要匯入嗎？</p>
               <button @click="importLegacy">匯入舊資料</button>
@@ -437,6 +442,7 @@
                 </div>
               </section>
             </fieldset>
+            </template>
           </main>
           <footer>
             <details>
