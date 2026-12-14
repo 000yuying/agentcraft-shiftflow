@@ -510,7 +510,7 @@ test("修改工作資料保留請假，刪除員工僅清除該員工請假，�
   );
 });
 
-test("手機姓名欄隱藏頭像並以單行截斷，完整姓名與第二行有 title", async () => {
+test("手機姓名單行截斷、工時可換行，標題與管理表格套用手機修正", async () => {
   const { render } = await loadApp();
   const html = await render();
   assert.match(html, /class="worker-text"><b title="/);
@@ -524,4 +524,32 @@ test("手機姓名欄隱藏頭像並以單行截斷，完整姓名與第二行�
     mobile,
     /\.slot-calendar \.slot-cell, \.slot-calendar \.leave-cell/,
   );
+  const corrections = css.split("/* 手機版比對修正 */")[1];
+  assert.match(corrections, /\.login-help \{ margin-top:12px; \}/);
+  const overrides = corrections.split("@media (max-width:639px)")[1];
+  assert.match(overrides, /\.title-status \{ flex-basis:100%/);
+  assert.match(overrides, /\.search \{ flex:1 1 auto; min-width:0/);
+  assert.match(overrides, /\.primary \{ flex-basis:100%; min-height:48px; border-radius:14px/);
+  assert.match(overrides, /\.worker-identity \{ height:auto; min-height:58px/);
+  assert.match(overrides, /\.worker-text small \{ white-space:normal; overflow:visible; text-overflow:clip/);
+  assert.match(overrides, /--ac-mobile-slot:104px/);
+  assert.match(overrides, /\.slot-type small \{ white-space:nowrap; font-size:12px/);
+  assert.match(overrides, /\.workers-table td:nth-child\(3\) \{ white-space:normal; overflow-wrap:anywhere/);
+  assert.match(overrides, /\.types-table button \{ min-width:44px; min-height:44px/);
+  const template = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(template, /<table class="workers-table">/);
+  assert.match(template, /<table class="types-table">/);
+});
+
+test("手機工時與班數分段保持完整，姓名欄與請假表頭保留足夠寬度", async () => {
+  const { render } = await loadApp();
+  const html = await render();
+  assert.match(html, /<small title="([^"]+)"><!--\[-->/);
+  assert.match(html, /class="worker-summary-part">\d+ 小時<\/span>/);
+  assert.match(html, /class="worker-summary-part">\d+／\d+ 班<\/span>/);
+  const css = await readFile(new URL("../app.css", import.meta.url), "utf8");
+  const mobile = css.split("/* 手機版比對修正 */")[1].split("@media (max-width:639px)")[1];
+  assert.match(mobile, /\.calendar \.worker-summary-part \{ white-space:nowrap; \}/);
+  assert.match(mobile, /\.workers-table th:first-child \{ width:64px; \}/);
+  assert.match(mobile, /\.slot-calendar \.leave-row th \{ padding-inline:8px!important;/);
 });

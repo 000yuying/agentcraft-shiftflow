@@ -125,7 +125,7 @@
                         <span class="segments" role="img" :aria-label="dayLabel(day)"><span v-for="s in dayShifts(day)" :class="[color(s.name),{short:s.short,zero:!s.demand}]"></span></span>
                       </th></tr></thead>
                       <tbody>
-                        <tr v-for="row in rows" :key="row.id"><th scope="row"><div class="worker-identity"><span class="avatar" :class="'avatar-'+row.index%4" aria-hidden="true">{{row.initial}}</span><span class="worker-text"><b :title="row.name">{{row.name}}</b> <span v-if="row.dup" class="duplicate">同名</span><small :title="row.sub">{{row.sub}}</small></span></div></th>
+                        <tr v-for="row in rows" :key="row.id"><th scope="row"><div class="worker-identity"><span class="avatar" :class="'avatar-'+row.index%4" aria-hidden="true">{{row.initial}}</span><span class="worker-text"><b :title="row.name">{{row.name}}</b> <span v-if="row.dup" class="duplicate">同名</span><small :title="row.sub"><template v-for="(part,i) in row.sub.split(' · ')"><template v-if="i"> · </template><span class="worker-summary-part">{{part}}</span></template></small></span></div></th>
                           <td v-for="(cell,i) in row.cells" :key="i" :class="{today:days[i]===today}"><div v-if="leaveFor(row.id,days[i])?.status==='approved'" class="leave-chip">請假 · {{leaveFor(row.id,days[i]).kind}}<small v-if="originalShifts(row.id,days[i])">原排{{originalShifts(row.id,days[i])}}，已移出</small></div><span v-if="leaveFor(row.id,days[i])?.status==='pending'" class="pending" aria-label="請假待審">假待審</span><span v-for="s in cell" class="shift" :class="[color(s.name),{temporary:s.manual}]"><b>{{s.name}}</b><small>{{s.time}}<template v-if="s.manual"> · 暫排</template></small></span><span v-if="!cell.length" class="sr-only">休</span></td>
                         </tr>
                         <tr v-if="!rows.length"><td colspan="8" class="empty">找不到符合的員工，請調整搜尋文字。</td></tr>
@@ -208,7 +208,7 @@
                   </template>
                 </div>
                 <div v-else class="table-scroll">
-                  <table>
+                  <table class="workers-table">
                     <caption>
                       員工可用時段與班數上限
                     </caption>
@@ -308,7 +308,7 @@
                   </template>
                 </div>
                 <div v-else class="table-scroll">
-                  <table>
+                  <table class="types-table">
                     <caption>
                       班別名稱、時段與標記
                     </caption>

@@ -848,3 +848,40 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
   .calendar .shift small { color:black; opacity:1; }
   .leave-row .leave-chip button { display:none; }
 }
+
+/* 手機版比對修正 */
+.login-help { margin-top:12px; }
+@media (max-width:639px) {
+  header { justify-content:flex-start; }
+  .title-status { flex-basis:100%; justify-content:flex-start; }
+  header > .actions { width:100%; }
+  header .actions .search { flex:1 1 auto; min-width:0; width:0; }
+  header .actions .primary { flex-basis:100%; min-height:48px; border-radius:14px; }
+
+  .calendar .worker-identity { height:auto; min-height:58px; }
+  .calendar .worker-text small { white-space:normal; overflow:visible; text-overflow:clip; }
+  .calendar .worker-summary-part { white-space:nowrap; }
+
+  .slot-calendar { --ac-mobile-slot:104px; }
+  .slot-calendar th:first-child {
+    width:var(--ac-mobile-slot);
+    min-width:var(--ac-mobile-slot);
+    max-width:var(--ac-mobile-slot);
+  }
+  .slot-calendar .slot-type { width:100%; padding:8px; overflow-wrap:normal; }
+  .slot-calendar .slot-type small { white-space:nowrap; font-size:12px; }
+  .slot-calendar .leave-row th { padding-inline:8px!important; white-space:normal; overflow-wrap:anywhere; }
+
+  .workers-table, .types-table { table-layout:fixed; white-space:normal; }
+  .workers-table :is(th,td), .types-table :is(th,td) { padding-inline:4px; overflow-wrap:anywhere; }
+  .workers-table th:first-child { width:64px; }
+  .workers-table th:nth-child(2) { width:50px; }
+  .workers-table th:last-child { width:56px; }
+  .workers-table td:nth-child(3) { white-space:normal; overflow-wrap:anywhere; }
+  .workers-table button, .types-table button { min-width:44px; min-height:44px; padding-inline:6px; }
+  .types-table th:first-child { width:42px; }
+  .types-table th:nth-child(2) { width:88px; }
+  .types-table th:last-child { width:56px; }
+  .types-table .shift { max-width:100%; padding-inline:4px; white-space:normal; overflow-wrap:anywhere; }
+  .types-table .color-chip { margin-inline-end:4px; }
+}
