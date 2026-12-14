@@ -149,7 +149,7 @@
                   </div>
                   <p v-if="view==='slots'" class="leave-notice">請假資料目前只存在這個頁面，尚未儲存到伺服器；重新整理後會清除。重新產生班表後仍會套用。</p>
                   <form v-if="manager&&leaveForm" @submit.prevent="saveLeave"><h3>{{leaveForm.date}} 登記請假</h3><label>員工<select id="leave-worker" v-model="leaveForm.worker_id" required><option v-for="p in identities" :value="p.id">{{personLabel(p)}}</option></select></label><label>假別<select v-model="leaveForm.kind"><option v-for="kind in ['特休','事假','病假','其他']">{{kind}}</option></select></label><label>狀態<select v-model="leaveForm.status"><option value="approved">已核准</option><option value="pending">待審</option></select></label><button class="primary">登記請假</button><button type="button" @click="leaveForm=null">取消</button></form>
-                  <div v-if="!result||step" class="empty"><h3>{{step?.text||'尚未產生本週班表'}}</h3><p v-if="manager">{{step?'請先完成以下資料，再產生班表。':'按上方「產生班表」，結果會自動儲存。'}}</p><div v-if="manager" class="actions"><a v-if="step" :href="'#'+step.page">{{step.action}}</a><button v-if="completelyEmpty" @click="demo">載入示範資料</button></div></div>
+                  <div v-if="!result||step" class="empty"><h3>{{step?.text||'尚未產生本週班表'}}</h3><p v-if="manager">{{step?'請先完成以下資料，再產生班表。':'按上方「產生班表」，結果會自動儲存。'}}</p><div v-if="manager" class="actions"><a v-if="step" class="button-link primary" :href="'#'+step.page">{{step.action}}</a><button v-if="completelyEmpty" @click="demo">載入示範資料</button></div></div>
                   <div class="legend" aria-label="班別顏色圖例"><span v-for="t in workspace.types" :class="shiftColor(t.color)"><span class="color-chip" aria-hidden="true"></span>{{t.name}} {{t.time}}</span></div>
                 </section>
                 <section class="card">
@@ -413,7 +413,7 @@
                     <thead>
                       <tr>
                         <th>班別</th>
-                        <th v-for="day in days">{{day.slice(5)}}</th>
+                        <th v-for="day in days">{{day.slice(5).replace("-", "/")}} <span class="muted">週{{weekdays[(new Date(day).getUTCDay() + 6) % 7]}}</span></th>
                       </tr>
                     </thead>
                     <tbody>

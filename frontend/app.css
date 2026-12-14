@@ -279,6 +279,23 @@ tfoot {
   background: var(--ac-surface);
   border-radius: var(--ac-r2);
 }
+.empty .actions {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ac-touch);
+  padding: var(--ac-s2) var(--ac-s3);
+  border: var(--ac-line) solid var(--ac-border-strong);
+  border-radius: var(--ac-r2);
+  font-weight: 700;
+  text-decoration: none;
+}
+.button-link.primary {
+  border-color: var(--ac-primary);
+}
 .alert {
   color: var(--ac-danger);
 }
