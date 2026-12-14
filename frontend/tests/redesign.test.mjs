@@ -296,7 +296,7 @@ test("真實 Vue 樣板呈現缺額、抽屜與暫排，操作不發出儲存請
   });
   assert.equal(focused, "title");
   html = await render();
-  assert.match(html, /role="complementary"/);
+  assert.match(html, /role="dialog"/);
   assert.match(html, /最適合/);
   const before = calls.length;
   await s.assignPerson(s.people.value[0]);
@@ -320,7 +320,7 @@ test("真實 Vue 樣板呈現缺額、抽屜與暫排，操作不發出儲存請
   html = await render();
   assert.match(html, /各時段排班人員/);
   assert.match(html, /＋ 補人/);
-  assert.match(html, /登記請假/);
+  assert.match(html, /＋ 請假/);
   s.leaveForm.value = {
     worker_id: s.workspace.value.workers[0].name,
     date: s.days.value[0],
@@ -340,7 +340,7 @@ test("檢視者顯示缺額與請假但沒有補人或編輯控制", async () =>
   assert.match(html, /缺 1 人/);
   assert.doesNotMatch(
     [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].join(""),
-    /找人補班|＋ 補人|＋ 登記請假|重新產生班表/,
+    /找人補班|＋ 補人|＋ 請假|重新產生班表/,
   );
   await s.openCandidates(s.shortages.value[0].id);
   assert.equal(s.selected.value, null);

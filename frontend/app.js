@@ -98,9 +98,38 @@ const workspaceApp = {
       if (!manager || !result.value || busy.value) return;
       trigger = event?.currentTarget;
       selected.value = id;
+      placePopover();
       await nextTick();
       panelTitle.value?.focus();
     }
+    // 桌面版把補人視窗放在按下的格子旁邊（右側放不下就放左側），不擠壓班表。
+    const popStyle = ref({});
+    function placePopover() {
+      if (narrow.value || !trigger?.getBoundingClientRect) {
+        popStyle.value = {};
+        return;
+      }
+      const r = trigger.getBoundingClientRect();
+      const width = 340, gap = 8, margin = 16;
+      const height = Math.min(560, innerHeight - margin * 2);
+      let left = r.right + gap;
+      if (left + width > innerWidth - margin) left = r.left - gap - width;
+      left = Math.max(margin, Math.min(left, innerWidth - margin - width));
+      const top = Math.max(margin, Math.min(r.top, innerHeight - margin - height));
+      popStyle.value = {
+        left: `${left + scrollX}px`,
+        top: `${top + scrollY}px`,
+        width: `${width}px`,
+        maxHeight: `${height}px`,
+      };
+    }
+    addEventListener("pointerdown", (e) => {
+      if (!selected.value || narrow.value) return;
+      if (candidatePanel.value?.contains(e.target)) return;
+      if (e.target.closest?.("[aria-controls='candidate-panel']")) return;
+      closeCandidates();
+    });
+    addEventListener("resize", () => selected.value && placePopover());
     // 關閉補人抽屜並還原可用的觸發焦點。
     async function closeCandidates() {
       selected.value = null;
@@ -696,6 +725,7 @@ const workspaceApp = {
       panelTitle,
       scheduleMessage,
       narrow,
+      popStyle,
       openCandidates,
       closeCandidates,
       cover,

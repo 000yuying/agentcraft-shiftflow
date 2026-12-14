@@ -713,7 +713,8 @@ main { padding:0 28px 22px; }
 .legend { color:var(--ac-muted); font-size:13px; gap:18px; margin-top:14px; }
 .legend > span { display:inline-flex; align-items:center; }
 .legend .color-chip { background:var(--shift-bg); }
-.has-candidates { grid-template-columns:var(--ac-sidebar) minmax(0,1fr) 320px; }
+.candidate-panel.popover { position:absolute; z-index:7; padding:18px; border:1px solid var(--ac-border); border-radius:14px; box-shadow:0 12px 32px rgba(15,23,42,.18); }
+.candidate-panel.popover .candidate-card { margin:10px 0; padding:12px; }
 .candidate-panel { min-width:0; padding:24px; background:var(--ac-surface); border-left:1px solid var(--ac-border); overflow-y:auto; }
 .candidate-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
 .candidate-head h2 { font-size:20px; }
@@ -790,4 +791,17 @@ main { padding:0 28px 22px; }
 .pending { background:var(--ac-amber-bg); color:var(--ac-amber); border-radius:4px; padding:2px 4px; font-size:12px; }
 .leave-add { width:100%; font-size:12px; padding:4px; }
 .leave-notice { margin-top:12px; color:var(--ac-muted); font-size:13px; }
+/* 時段檢視：固定班別欄寬、日期欄最小寬度、格子靠上對齊，避免側欄展開時擠壓換行。 */
+.slot-calendar th:first-child { width:156px; }
+.slot-calendar { min-width:980px; }
+.slot-calendar thead th { white-space:nowrap; }
+.slot-calendar :is(th,td) { vertical-align:top; }
+.slot-calendar tbody td > div { height:100%; }
+.slot-count { white-space:nowrap; flex-wrap:nowrap; }
+.slot-reason { color:var(--ac-danger); font-size:12px; font-weight:600; }
+.leave-row .leave-chip { flex-direction:column; align-items:stretch; flex-wrap:nowrap; }
+.leave-text { display:flex; flex-direction:column; min-width:0; overflow:hidden; }
+.leave-text b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.leave-row .leave-chip button { margin-left:0; width:100%; }
+.leave-add { white-space:nowrap; min-height:var(--ac-touch); }
 @media print { .view-switch, .leave-add, .leave-chip button, .printable-schedule form {display:none;} .slot-cell {break-inside:avoid;} }
