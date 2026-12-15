@@ -25,7 +25,7 @@ async function setup() {
 }
 test('固定編號使同名者各自求解、指派與候選，不再以姓名識別',()=>{const w=demoWorkspace();w.workers[0].code='E-001';w.workers[1].code='E-002';w.workers[1].name=w.workers[0].name;assert.deepEqual(validate(w),[]);assert.deepEqual(toPayload(w).workers.slice(0,2).map(p=>p.id),['E-001','E-002']);w.workers[1].code='E-001';assert.ok(validate(w).length);});
 test('姓名、編號與手機末三碼搜尋；篩選數量及同名清單獨立',async()=>{const {s}=await setup();assert.equal(s.count('全部'),3);assert.equal(s.count('邀請中'),1);assert.equal(s.duplicates(s.items.value[0]).length,1);s.query.value='e-002';assert.equal(s.filtered.value[0].code,'E-002');s.query.value='123';assert.equal(s.filtered.value.length,3);s.query.value='0123';assert.equal(s.filtered.value.length,0);s.query.value='';s.filter.value='邀請中';assert.equal(s.filtered.value[0].code,'E-003');});
-test('真實 Vue 員工樣板包含三分頁、文件、熟練度、薪資限制與歷史',async()=>{const t=await setup();await t.s.pick(t.s.items.value[0]);const output=await t.render();for(const label of ['職別與技能','基本資料','門市與薪資','證照與文件','技能與熟練度','異動紀錄','有同名員工','E-002','月薪','時薪','每週工時上限','每月加班上限','尚未開放'])assert.ok(output.includes(label),label);assert.equal(t.s.date('2026-12-07'),'12/07');assert.equal(t.s.historyItems.value.length,1);});
+test('真實 Vue 員工樣板包含三分頁、文件、熟練度、薪資限制與歷史',async()=>{const t=await setup();await t.s.pick(t.s.items.value[0]);const output=await t.render();for(const label of ['職別與技能','基本資料','門市與薪資','證照與文件','技能與熟練度','異動紀錄','有同名員工','E-002','月薪','時薪','每週工時上限','每月加班上限','尚未開放'])assert.ok(output.includes(label),label);assert.equal(t.s.date('2026-12-07'),'2026/12/07');assert.equal(t.s.historyItems.value.length,1);});
 test('技能四級循環與門市主店一致；完整 PUT 不漏掉聯絡及排班欄位',async()=>{const t=await setup(),s=t.s;await s.pick(s.items.value[0]);s.bump('收銀');assert.equal(s.draft.value.skills.收銀,'可帶人');s.bump('收銀');assert.equal(s.draft.value.skills.收銀,'未具備');s.bump('收銀');s.bump('收銀');assert.equal(s.draft.value.skills.收銀,'可獨立');s.toggleStore('信義店');assert.equal(s.draft.value.home_store,null);s.storeName.value='大安店';s.addStore();await s.save();const put=t.calls.find(c=>c.method==='PUT');assert.equal(put.path,'/api/staff/E-001');assert.equal(put.body.phone,'0900000123');assert.deepEqual(put.body.days,[0]);assert.equal('salary' in put.body,false);assert.equal(s.dirty.value,false);assert.equal(t.refreshed,1);});
 test('新增同名員工 POST、編號由回應取得，不在前端配發',async()=>{const t=await setup();await t.s.add();t.s.draft.value.name='同名員工';await t.s.save();const call=t.calls.find(c=>c.method==='POST');assert.equal(call.path,'/api/staff');assert.equal(call.body.code,undefined);assert.equal(t.s.draft.value.code,'E-004');assert.equal(t.s.items.value.length,4);});
 test('儲存失敗與工作區未存妥均保留編輯；拒絕離開及重試',async()=>{const t=await setup(),s=t.s;await s.pick(s.items.value[0]);s.draft.value.name='尚未儲存';t.fail(true);await s.save();assert.equal(s.draft.value.name,'尚未儲存');assert.equal(s.dirty.value,true);assert.match(s.failure.value,/連線中斷/);t.fail(false);t.prepare(false);await s.save();assert.match(s.failure.value,/工作資料尚未儲存/);globalThis.confirm=()=>false;await s.pick(s.items.value[1]);assert.equal(s.draft.value.code,'E-001');let prevented=false;t.listeners.beforeunload({preventDefault(){prevented=true}});assert.equal(prevented,true);t.prepare(true);await s.save();assert.equal(s.dirty.value,false);});
@@ -93,4 +93,50 @@ test('產品員工樣板無設計註記；員工間距與顏色取自 token',asy
  for(const declaration of css.matchAll(/(?:padding(?:-\w+)?|margin(?:-\w+)?|gap|inset|bottom|border-radius)\s*:([^;}]+)/g))assert.doesNotMatch(declaration[1],/\d+px/);
  assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i);
  assert.match(css,/#staff-form\{max-width:none;margin:0;display:block\}/);
+});
+
+test('初驗文件狀態：成功與警告色、有效年月及不杜撰晚班限制',async()=>{
+ const t=await setup();await t.s.pick(t.s.items.value[0]);
+ t.s.draft.value.documents=[{name:'食品衛生',status:'valid',valid_until:'2027-05-01'},{name:'夜間同意書',status:'unsigned'}];
+ assert.equal(t.s.documentLabel(t.s.draft.value.documents[0]),'有效至 2027/05');
+ assert.equal(t.s.documentLabel(t.s.draft.value.documents[1]),'未簽署');
+ const output=await t.render();assert.match(output,/staff-document-ok/);assert.match(output,/staff-document-warn/);
+ assert.doesNotMatch(output,/有效 有效至|不能排晚班/);assert.equal(t.s.date('2024-01-02'),'2024/01/02');
+});
+test('初驗歷史摘要依前後值列出技能、門市增刪與未知欄位備援',async()=>{
+ const {s}=await setup();
+ assert.equal(s.historyLabel({fields:['skills','available_stores'],changes:{skills:{before:{收銀:'可獨立',咖啡:'學習中'},after:{收銀:'可帶人'}},available_stores:{before:['信義店'],after:['大安店']}}}),'收銀 調整為「可帶人」、咖啡 調整為「未具備」、新增可上班門市：大安店、移除可上班門市：信義店');
+ assert.equal(s.historyLabel({fields:['role'],changes:{}}),'職別');
+ assert.equal(s.historyLabel({fields:['role'],changes:{role:{before:null,after:'正職'}}}),'職別：未設定 → 正職');
+ assert.equal(s.historyLabel({fields:['phone'],changes:{phone:{before:'0900000000',after:'0911111111'}}}),'手機');
+});
+test('初驗手機標題、停用導覽及單列篩選保留語意與觸控尺寸',async()=>{
+ const t=await setup();await t.s.pick(t.s.items.value[0]);const output=await t.render();
+ assert.match(output,/aria-label="返回員工列表"/);assert.match(output,/staff-heading-title/);
+ assert.match(html,/staff-store-switch" disabled aria-disabled="true"/);
+ assert.match(html,/staff-unavailable" disabled aria-disabled="true"/);
+ const bottom=html.split('aria-label="手機底部導覽"')[1].split('</nav>')[0];assert.doesNotMatch(bottom,/<span>[^<]*尚未開放/);assert.match(bottom,/aria-disabled="true"/);
+ const css=await readFile(new URL('../app.css',import.meta.url),'utf8');
+ assert.match(css,/\.staff-filters\{[^}]*flex-wrap:nowrap;/);
+ assert.match(css,/\.staff-skill\{min-height:50px/);assert.match(css,/\.staff-skills\{gap:0\}/);
+ assert.match(css,/\.sidebar\{align-self:start;justify-content:flex-start/);
+ assert.match(css,/\.sidebar>\.identity\{margin-top:auto\}/);
+ const acceptance=await readFile(new URL('../acceptance/staff.mjs',import.meta.url),'utf8');
+ assert.match(acceptance,/locator\('\.staff-page'\)\.getByText\('✓ 已儲存'/);
+});
+
+test('第二輪移除示範頁尾及額外歷史入口，技能與基本資料保留完整語意',async()=>{
+ const t=await setup();await t.s.pick(t.s.items.value[0]);const output=await t.render();
+ assert.doesNotMatch(html,/關於此示範|<footer>/);
+
+ assert.doesNotMatch(output,/更新：|查看設定異動/);
+ assert.match(output,/職別：未設定 → 正職/);
+ assert.match(output,/staff-skill-acquired/);
+ assert.match(output,/僅記錄偏好，通知發送尚未開放。/);
+ assert.match(output,/<fieldset class="staff-availability"><legend>可上班的班別/);
+ assert.match(output,/<fieldset class="staff-availability"><legend>可上班的星期/);
+ const css=await readFile(new URL('../app.css',import.meta.url),'utf8');
+ assert.match(css,/staff-history time\{width:148px;white-space:nowrap/);
+ assert.match(css,/staff-basic fieldset>small\{display:block/);
+ assert.match(css,/staff-skill button\{[^}]*background:var\(--ac-surface\);color:var\(--ac-text\)/);
 });

@@ -80,8 +80,9 @@ const staffPage = {
     const skills = computed(() => [...new Set([...options.value.skills, ...Object.keys(draft.value?.skills || {})])]);
     const stores = computed(() => [...new Set([...options.value.stores, ...(draft.value?.available_stores || [])])]);
     const status = value => ({unlinked:'未連結帳號',invited:'邀請中',active:'已啟用',disabled:'已停用',missing:'缺少文件',pending:'待處理',valid:'有效',expired:'已過期',signed:'已簽署',unsigned:'未簽署'})[value] || value;
-    const date = value => value ? value.slice(5,10).replace('-', '/') : '未知';
+    const date = value => value ? value.slice(0,10).replaceAll('-', '/') : '未知';
     const documentDate = value => value ? value.replaceAll('-', '/') : '未設定';
+    const documentLabel = doc => doc.status === 'valid' && doc.valid_until ? '有效至 '+documentDate(doc.valid_until).slice(0,7) : status(doc.status)+(doc.valid_until?' · 有效至 '+documentDate(doc.valid_until).slice(0,7):doc.signed_on?' · '+documentDate(doc.signed_on):'');
     const initial = p => p?.name?.slice(1,2) || p?.name?.slice(0,1) || '＋';
     let selection = 0, selectedCode;
     async function load() {
@@ -167,7 +168,24 @@ const staffPage = {
       finally { saving.value = false; }
     }
     const fieldNames = {name:'姓名',code:'編號',role:'職別',employment_type:'僱用類型',skills:'技能',home_store:'主店',available_stores:'可上班門市',documents:'證照與文件',account_status:'帳號狀態',notification_channels:'通知方式',weekly_hours_limit:'每週工時上限',monthly_overtime_limit:'每月加班上限',active:'參與排班',max:'每週班數',types:'可上班別',days:'可上班星期',phone:'手機',email:'電子郵件',emergency_contact:'緊急聯絡人',emergency_phone:'緊急聯絡電話',hired_on:'到職日',account_username:'連結帳號',last_login_at:'最後登入'};
-    function historyLabel(h) { return h.fields.map(f=>fieldNames[f] || '員工設定').join('、'); }
+    function historyLabel(h) {
+      return (h.fields || Object.keys(h.changes || {})).flatMap(field => {
+        const change = h.changes?.[field];
+        if (!change || !('before' in change) || !('after' in change)) return fieldNames[field] || '員工設定';
+        const {before, after} = change;
+        if (field === 'skills' && [before, after].every(v => v === null || (typeof v === 'object' && !Array.isArray(v)))) {
+          return [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])]
+            .filter(key => before?.[key] !== after?.[key])
+            .map(key => key+' 調整為「'+(after?.[key] || '未具備')+'」');
+        }
+        if (field === 'available_stores' && Array.isArray(before) && Array.isArray(after)) {
+          return [...after.filter(v=>!before.includes(v)).map(v=>'新增可上班門市：'+v), ...before.filter(v=>!after.includes(v)).map(v=>'移除可上班門市：'+v)];
+        }
+        // 聯絡資料僅列欄位，避免在摘要重複揭露個資。
+        if (['phone','email','emergency_contact','emergency_phone','account_username','documents'].includes(field)) return fieldNames[field];
+        return (fieldNames[field] || '員工設定')+'：'+changeValue(field,before)+' → '+changeValue(field,after);
+      }).join('、');
+    }
     function changeValue(field, value) {
       if (value === null || value === undefined) return '未設定';
       if (typeof value === 'boolean') return value ? '是' : '否';
@@ -196,7 +214,7 @@ const staffPage = {
     watch(dirty, value => props.dirtyChange?.(!!value), {flush:'sync'});
     watch(() => props.workspace.workers.map(p=>p.code || p.name).join('|'), () => load());
     load();
-    return {items,options,draft,historyItems,query,filter,tab,loading,detailLoading,saving,message,failure,mobileDetail,storeName,documentView,dirty,duplicates,filtered,count,skills,stores,status,date,documentDate,initial,load,pick,back,add,bump,toggleStore,addStore,save,historyLabel,historyChanges,moveTab,openDocument,closeDocument};
+    return {items,options,draft,historyItems,query,filter,tab,loading,detailLoading,saving,message,failure,mobileDetail,storeName,documentView,dirty,duplicates,filtered,count,skills,stores,status,date,documentDate,documentLabel,initial,load,pick,back,add,bump,toggleStore,addStore,save,historyLabel,historyChanges,moveTab,openDocument,closeDocument};
   }
 };
 

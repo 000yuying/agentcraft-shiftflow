@@ -163,3 +163,73 @@ node workspace-packages/engineering-standard/scripts/check.mjs
 ## 最後交接
 
 本專案進度已更新；Portal 全域索引同步結果另記於本節後續補記。未建立 commit，未執行任何合併、發布或遠端 CI。前端異動與敏感資料檢查結果於最後補記。
+
+## 2026-12-15 初驗修正
+
+沿用 `feat/SHIFT-S037-staff-page`、HEAD `b3bd3d5`；開工工作樹乾淨。唯讀比對 SFStaff／SFStaffMobile 原稿，保留 Vue 範本、app.css 與既有 tokens.css 色票，沒有搬入設計稿 HTML／行內樣式。沒有修改後端、套件、鎖檔、外部字型或圖片，沒有切換分支、commit 或 push。
+
+1. 文件有效／已簽署使用 success／success-bg（稿上 okText／okBg），未簽署／待處理使用 amber／amber-bg（warn）。有效期限統一「有效至 YYYY/MM」，移除重複「有效」。API 沒有資格限制或後果欄位，也未實作未簽阻擋晚班，因此不杜撰「不能排晚班」；保留限制說明。
+2. 側欄各導覽加入圖示；門市按鈕改下拉外觀，disabled 與 aria-disabled，未開放說明放 title。帳號卡加入使用登入名稱首字的頭像、姓名與身分；主題及登出留在卡片附近。排班設定保留導覽樣式。明定側欄 align-self:start、justify-content:flex-start、Logo 不縮小，使用者卡 margin-top:auto，避免內容分配造成頂端位移；深淺色共用。實際位移修復仍待瀏覽器截圖確認。
+3. history changes 前後值產生技能等級、門市新增／移除、一般設定前後描述；沒有可判讀 changes 時退回欄位名稱。聯絡個資與文件摘要維持欄位名稱，避免重複揭露聯絡內容，詳細展開沿用既有流程。
+4. 到職與日期摘要顯示 YYYY/MM/DD；文件列表有效期限另依稿顯示年月。
+5. 電腦／手機篩選均 nowrap 與 overflow-x:auto，保留按鈕最小觸控尺寸，不壓縮成兩列。
+6. 技能列最小高度 50px，移除卡片各列間額外 gap；說明合併為「點一下切換等級，排班時用來配對需求」，目前未開放實際配對的限制置於標題 title。
+7. 手機返回鍵移入姓名／編號標題列，44px 並保留「返回員工列表」aria-label；下一行僅職別與門市，同名提示滿寬。停用／恢復在標題右側；職別五膠囊改單列、縮小內距並保留至少 44px 高度。
+8. 手機未開放底部項目保留原名，disabled、aria-disabled 與較淡樣式；未開放說明置 title。
+9. 「關於此示範」頁尾完全保留，依本人指示待決定。
+10. acceptance 等待「✓ 已儲存」限定 `.staff-page`，避免頂列同字造成 strict mode 失敗。
+
+### 本輪實際測試
+
+新增三項測試涵蓋文件狀態與不杜撰後果、歷史前後值、手機標題與導覽語意／版面規則；更新日期預期。執行 `cd frontend && npm test`，最終實際輸出：
+
+```text
+ℹ tests 57
+ℹ suites 0
+ℹ pass 57
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+```
+
+兩項工程規範檢查分別輸出「工程規範引用 0.3.0：一致。」與「工程規範 0.3.0：內容與格式檢查通過。」；app.js、acceptance/staff.mjs 語法與 git diff --check 通過。規範一致不代表全部架構／靜態分析通過。
+
+嘗試 `node frontend/acceptance/staff.mjs`，結束碼 1，`ERR_MODULE_NOT_FOUND: Cannot find package 'playwright'`。未新增套件；本輪沒有實際四種寬度、深淺色截圖及瀏覽器鍵盤驗收，不能宣稱與稿完全一致。SSR／資料行為／CSS 規則測試通過不等於瀏覽器驗收通過。
+
+### 全域交接
+
+已唯讀檢查 Portal 狀態，存在大量既有未提交內容。準備僅更新 state.json 與 progress.md 中 SHIFT-S037 索引，沙箱外權限請求回覆 `Rejected("approval request failed")`，命令未執行，未改動 Portal。留待有寫入權限的派工者同步：初驗程式修正、前端 57 通過、瀏覽器缺 playwright 待重驗、未提交推送；不將此輪標為人工驗收通過。
+
+## 2026-12-15 第二輪初驗修正
+
+保留上一輪七個檔案的未提交內容，在 feat/SHIFT-S037-staff-page 上接續修改，未切換分支。唯讀參考兩份員工設計稿，沿用 Vue 範本、app.css 與 tokens.css 既有色票；未搬入設計 HTML／行內樣式，未修改後端、套件、外部字型或圖片。
+
+1. **本人於 2026-12-15 決定移除「關於此示範」頁尾**：移除整個頁尾。公開示範提示仍由 app.js 的 loadDemo／showDemoBanner 與 demo.js 提供，未改動。
+2. 技能按鈕預設使用 surface（card）、1px border（line）及一般文字色；只有已具備的三個等級加上 staff-skill-acquired，使用 staff-selected 與 brand-text。沿用既有深淺色 token，保持四級切換、aria-label 與 44px 高度。
+3. 五個篩選改為彈性等分單列、12px 字級、2px 左右內距與間距，移除橫向捲動依賴；360px（1440）及 300px（1024）列表欄皆使用此規則，768／390 同樣保留五個選項與 44px 高度。實際瀏覽器尺寸仍待驗收，不宣稱已完成畫面量測。
+4. 異動日期時間給 148px 並 nowrap，紀錄列可因欄寬換列，但時間本身不拆行。移除「更新：」及「查看設定異動」展開入口，直接保留上一輪已實作的技能、門市增刪與一般欄位具體摘要。聯絡資料與文件維持僅列欄位，避免揭露個資；不另保留設計稿外的展開功能。
+5. 排班設定兩入口改為與上方相同的 18px SVG 圖示，沿用 nav a 的內距、字級、行高與對齊；未改動路由與 aria-current。
+6. 基本資料 fieldset 明定 block，通知說明獨立完整一列並允許換行；可上班班別與星期各自使用巢狀 fieldset／legend 分組，選項在組內排列，核取方塊不縮小，保留 label 與原資料綁定。
+
+### 實際驗證
+
+更新 frontend/tests/staff.test.mjs，保留既有測試並新增第二輪範本／樣式檢查。首次執行為 57 通過、1 失敗：新增測試誤以為示範橫幅直接寫在 index.html；查證橫幅由 demo.js 動態加入後移除錯誤斷言。於 frontend 執行 npm test，最後實際輸出：
+
+```text
+ℹ tests 58
+ℹ suites 0
+ℹ pass 58
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+```
+
+acceptance/staff.mjs 仍使用虛構 API，新增無頁尾、五個篩選完整同列且至少 44px、日期不換行、未具備與已具備實際計算色彩斷言；保留 1440／1024／768／390、深淺色與既有鍵盤操作檢查。使用既有 Playwright 模組執行，Chromium 啟動因 bootstrap_check_in Permission denied (1100) 失敗；require_escalated 重試遭工具 Rejected("approval request failed")，沒有成功執行任何畫面斷言或取得截圖。四寬度深淺色實際畫面、基本資料文字邊界與鍵盤操作仍待重跑；Node 測試不等於瀏覽器驗收。
+
+兩項規範命令實際輸出「工程規範引用 0.3.0：一致。」及「工程規範 0.3.0：內容與格式檢查通過。」；acceptance 語法與 git diff --check 通過。規範一致性不代表完整架構或靜態分析通過。未執行後端測試或真實 API 整合驗收。
+
+### 全域交接與未做項目
+
+本專案進度已更新。唯讀確認 Portal 有大量既有未提交內容後，準備僅更新 SHIFT-S037 的 state.json 摘要與 progress.md；因超出可寫範圍申請提權，工具回覆 Rejected("approval request failed")，腳本未執行、Portal 未改動。待有權限的交接者同步本節的 58 項通過與瀏覽器受阻結果。未 commit、push、合併或發布，未宣稱本人已驗收本輪畫面。

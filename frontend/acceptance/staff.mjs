@@ -29,6 +29,10 @@ try{for(const width of [1440,1024,768,390])for(const theme of ['light','dark']){
  });
  await page.goto('http://shiftflow.test/#workers');await page.locator('.staff-person').first().waitFor();
  assert.doesNotMatch(await page.locator('.staff-page').textContent(),/SF-\d+|C-\d+|示範狀態/);
+ assert.equal(await page.locator('footer').count(),0);
+ assert.ok(await page.locator('.staff-filters').evaluate(el=>el.scrollWidth<=el.clientWidth),'篩選完整顯示');
+ const filterBoxes=await page.locator('.staff-filters button').evaluateAll(els=>els.map(el=>({top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height})));
+ assert.ok(filterBoxes.every(box=>box.top===filterBoxes[0].top&&box.height>=44),'五個篩選同列且可觸控');
  await page.locator('.staff-search').fill('沒有這位員工');await page.getByRole('button',{name:'清除搜尋與篩選',exact:true}).click();
  for(const [label,notice] of [['邀請中', '目前僅記錄狀態'],['已停用','此員工帳號已停用']]){
   await page.getByRole('button',{name:label+' 1',exact:true}).click();await page.locator('.staff-person').first().click();
@@ -39,12 +43,19 @@ try{for(const width of [1440,1024,768,390])for(const theme of ['light','dark']){
  await page.screenshot({path:`${artifacts}/${width}-${theme}-list.png`,fullPage:true});
  await page.locator('.staff-person').first().click();await page.locator('.staff-skills').waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width} overflow`);
+ assert.doesNotMatch(await page.locator('.staff-history').textContent(),/更新：|查看設定異動/);
+ assert.ok(await page.locator('.staff-history time').evaluate(el=>el.getBoundingClientRect().height<30),'日期時間同列');
+ for(const acquired of [false,true]){
+  const colors=await page.locator(acquired?'.staff-skill-acquired':'.staff-skill button:not(.staff-skill-acquired)').first().evaluate(el=>({bg:getComputedStyle(el).backgroundColor,fg:getComputedStyle(el).color}));
+  const expected=await page.locator('.staff-skills').evaluate((el,acquired)=>{const probe=document.createElement('span');probe.style.backgroundColor=acquired?'var(--ac-staff-selected)':'var(--ac-surface)';probe.style.color=acquired?'var(--ac-brand-text)':'var(--ac-text)';el.append(probe);const value={bg:getComputedStyle(probe).backgroundColor,fg:getComputedStyle(probe).color};probe.remove();return value},acquired);
+  assert.deepEqual(colors,expected);
+ }
  await page.locator('.staff-skill button').first().click();
  await page.screenshot({path:`${artifacts}/${width}-${theme}-skills.png`,fullPage:true});
  await page.getByRole('tab',{name:'基本資料',exact:true}).click();await page.screenshot({path:`${artifacts}/${width}-${theme}-basic.png`,fullPage:true});
  await page.getByRole('tab',{name:'門市與薪資',exact:true}).click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width} store overflow`);
  await page.screenshot({path:`${artifacts}/${width}-${theme}-store.png`,fullPage:true});
- await page.locator(width<=1023?'.staff-mobile-save':'.staff-heading-actions .primary').click();await page.getByText('✓ 已儲存',{exact:true}).waitFor();
+ await page.locator(width<=1023?'.staff-mobile-save':'.staff-heading-actions .primary').click();await page.locator('.staff-page').getByText('✓ 已儲存',{exact:true}).waitFor();
  await page.getByRole('tab',{name:'門市與薪資',exact:true}).focus();await page.keyboard.press('Home');
  assert.equal(await page.getByRole('tab',{name:'職別與技能',exact:true}).getAttribute('aria-selected'),'true');
  await page.keyboard.press('End');assert.equal(await page.getByRole('tab',{name:'門市與薪資',exact:true}).getAttribute('aria-selected'),'true');
