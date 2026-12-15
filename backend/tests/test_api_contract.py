@@ -46,3 +46,15 @@ def test_local_docs(environment, monkeypatch):
     finally:
         monkeypatch.setenv('SHIFTFLOW_ENV', 'development')
         importlib.reload(main)
+
+
+def test_staff_schema_matches_models():
+    from app.staff import StaffInput, StaffRecord
+    spec = json.loads(Path('contracts/openapi.json').read_text())
+    for model in (StaffInput, StaffRecord):
+        actual = model.model_json_schema(ref_template='#/components/schemas/{model}')
+        declared = spec['components']['schemas'][model.__name__]
+        assert set(actual['properties']) == set(declared['properties'])
+        assert actual['required'] == declared['required']
+        for name, value in actual['properties'].items():
+            assert value == {k: v for k, v in declared['properties'][name].items() if k != 'description'}
