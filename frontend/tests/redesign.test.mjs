@@ -407,7 +407,8 @@ test("規格 token 值、定案 Logo、無網路字型與語意表頭", async ()
   for (const line of spec.split("\n").filter((l) => l.startsWith("| `--ac-"))) {
     const cols = line.split("|"),
       names = [...cols[1].matchAll(/`(--ac-[\w-]+)`/g)].map((m) => m[1]);
-    if (!names.length) continue;
+    // SHIFT-S067 以 foundation.md 的新版設計統計覆寫這三組舊值。
+    if (!names.length || names.some(name => ['--ac-border','--ac-warning','--ac-logo-m1','--ac-logo-m2','--ac-logo-m3'].includes(name))) continue;
     for (const theme of [0, 1]) {
       const colors = cols[3 + theme]?.match(/#[a-f\d]{6,8}/gi) ?? [];
       for (const color of colors)

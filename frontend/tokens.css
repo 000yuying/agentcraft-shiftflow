@@ -65,7 +65,7 @@
   --ac-danger: #A3231F;
   --ac-on-danger: #FFFFFF;
   --ac-danger-bg: #FCEBE8;
-  --ac-warning: #8A5A00;
+  --ac-warning: #6E4A00;
   --ac-info: #1F6AB0;
   --ac-early: #2E3A8C;
   --ac-early-bg: #E3E8FB;
@@ -88,7 +88,7 @@
   --ac-surface: #1C1E24;
   --ac-text: #ECE9E2;
   --ac-muted: #A39E92;
-  --ac-border: #FFFFFF14;
+  --ac-border: rgba(255,255,255,.1);
   --ac-border-strong: #6E7380;
   --ac-primary: #9DA8F0;
   --ac-on-primary: #141833;
@@ -101,7 +101,7 @@
   --ac-danger: #FF8A80;
   --ac-on-danger: #2A0B08;
   --ac-danger-bg: #3A1E1C;
-  --ac-warning: #E8AC4A;
+  --ac-warning: #FFD978;
   --ac-info: #6CB6FF;
   --ac-early: #B8C0F5;
   --ac-early-bg: #262C4D;
@@ -114,9 +114,9 @@
   --ac-rose: #FFADC8;
   --ac-rose-bg: #451E30;
   --ac-logo-bg: #9DA8F0;
-  --ac-logo-m1: #17181D;
-  --ac-logo-m2: #393C52;
-  --ac-logo-m3: #5A6087;
+  --ac-logo-m1: #141833;
+  --ac-logo-m2: #141833;
+  --ac-logo-m3: #141833;
   --ac-overlay: #00000099;
 }
 
@@ -139,4 +139,21 @@
   --ac-space-60: 60px;
   --ac-space-82: 82px;
   --ac-space-100: 100px;
+}
+
+/* SHIFT-S067：保留既有同義名稱，補足設計尺度。 */
+:root {
+  --ac-f11: 11px; --ac-f13: 13px; --ac-f15: 15px; --ac-f17: 17px;
+  --ac-f18: 18px; --ac-f22: 22px; --ac-f26: 26px; --ac-f30: 30px;
+  --ac-radius-6: 6px; --ac-radius-9: 9px; --ac-radius-10: 10px;
+  --ac-radius-14: 14px; --ac-radius-16: 16px; --ac-radius-22: 22px; --ac-radius-44: 44px;
+  --ac-weight-medium: 500; --ac-weight-semibold: 600; --ac-weight-bold: 700;
+  --ac-leading-description: 1.7; --ac-leading-body: 1.6; --ac-leading-heading: 1.3;
+  --ac-info-bg: #E6E3FD; --ac-info-text: #3C3591;
+  --ac-focus-color: var(--ac-info);
+  --ac-transparent: transparent;
+  --ac-dialog-shadow: 0 20px 40px rgba(20,24,40,.2);
+}
+:root[data-theme="dark"] {
+  --ac-info-bg: #29244F; --ac-info-text: #C9C3FB;
 }

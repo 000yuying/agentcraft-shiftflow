@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShiftFlow 基礎元件展示</title><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/ui.css"></head>
+<body><main id="kit" class="ui-kit" v-cloak>
+<h1>ShiftFlow 基礎元件</h1><p>僅供本機開發。hover 與 focus 欄為固定樣式預覽，仍可使用鍵盤與滑鼠操作。</p>
+<div class="ui-inline"><ui-button @click="toggleTheme">切換淺深色</ui-button><span>目前：{{themeLabel()}}</span></div>
+<section><h2>語意配色</h2><div class="ui-inline"><ui-badge v-for="tone in ['success','warning','danger','info']" :tone="tone">{{tone}}</ui-badge></div></section>
+<section v-for="state in states" :key="state"><h2>{{stateLabels[state]}}</h2>
+<div class="ui-examples" :data-preview="state">
+<div class="ui-example"><h3>按鈕</h3><div class="ui-inline"><ui-button v-for="variant in ['primary','secondary','icon']" :variant="variant" :label="variant==='icon'?'開啟選單':undefined" :disabled="state==='disabled'" :loading="state==='loading'" @click="notice='已操作按鈕'">{{variant==='icon'?'≡':variant==='primary'?'主要按鈕':'次要按鈕'}}</ui-button></div></div>
+<div class="ui-example"><h3>輸入框</h3><ui-input :id="state+'-name'" label="姓名" v-model="name" :disabled="state==='disabled'||state==='loading'" :error="state==='error'?'請填寫姓名。':''"></ui-input><ui-input :id="state+'-search'" label="搜尋員工" search v-model="query" :disabled="state==='disabled'||state==='loading'" :error="state==='error'?'請調整搜尋條件。':''"></ui-input></div>
+<div class="ui-example"><h3>區段與底線切換</h3><ui-tabs v-model="view" :items="views" label="班表檢視" segmented :disabled="state==='disabled'||state==='loading'"></ui-tabs><ui-tabs v-model="tab" :items="tabs" label="員工詳細資料" :disabled="state==='disabled'||state==='loading'"></ui-tabs><p>{{tab}}內容</p></div>
+<div class="ui-example"><h3>頭像、標籤與卡片</h3><ui-card><ui-avatar name="陳星禾"></ui-avatar><div class="ui-inline"><ui-badge tone="warning">！同名</ui-badge><ui-badge tone="info">◷ 請假</ui-badge><ui-badge tone="danger">！缺人</ui-badge><ui-badge tone="success">✓ 已完成</ui-badge><ui-badge tone="warning">邀請中</ui-badge></div><p>非互動元件無停用與焦點狀態。</p></ui-card></div>
+<div class="ui-example"><h3>表格</h3><ui-table label="示範班表" :columns="columns" :rows="rows" today="today"></ui-table></div>
+<div class="ui-example"><h3>對話框</h3><ui-button :disabled="state==='disabled'||state==='loading'" @click="$refs['dialog-'+state][0].open()">開啟對話框</ui-button><ui-dialog :ref="'dialog-'+state" title="登入逾時" primary-label="重新登入" secondary-label="登出" @primary="notice='展示重新登入'" @secondary="notice='展示登出'"><p>操作尚未送出，請重新登入後重試。</p><ui-badge v-if="state==='error'" tone="danger">連線失敗</ui-badge></ui-dialog></div>
+<div class="ui-example"><h3>側欄</h3><div class="ui-sidebar-demo" :class="{'ui-sidebar-open':expandedSidebars.includes(state)}"><ui-button class="ui-sidebar-toggle" :aria-expanded="expandedSidebars.includes(state)" :aria-controls="'sidebar-'+state" @click="expandedSidebars=expandedSidebars.includes(state)?expandedSidebars.filter(item=>item!==state):[...expandedSidebars,state]">側欄導覽</ui-button><ui-sidebar :id="'sidebar-'+state" @store="notice='展示門市切換，未連接業務資料'" v-model="page" :disabled="state==='disabled'||state==='loading'"></ui-sidebar></div></div>
+<div class="ui-example ui-nav-example"><h3>頂列與手機底部分頁列</h3><ui-topbar><strong>週班表</strong><ui-button :disabled="state==='disabled'||state==='loading'" @click="notice='展示發布操作，未連接業務資料'">發布</ui-button></ui-topbar><p>管理者</p><ui-mobile-nav v-model="mobile" :disabled="state==='disabled'||state==='loading'"></ui-mobile-nav><p>店員</p><ui-mobile-nav audience="staff" v-model="staffMobile" :disabled="state==='disabled'||state==='loading'"></ui-mobile-nav></div>
+</div></section>
+<section v-for="state in states" :data-preview="state"><h2>提示列與狀態頁 · {{stateLabels[state]}}</h2><div class="ui-examples"><div v-for="kind in kinds" class="ui-example ui-state-example"><ui-state :kind="kind" :disabled="state==='disabled'||state==='loading'" @secondary="notice='展示返回班表或聯絡管理者'" @action="notice='已操作：'+kind"></ui-state><ui-state :kind="kind" banner :disabled="state==='disabled'||state==='loading'" @action="notice='已操作提示列：'+kind"></ui-state></div></div></section>
+<p role="status">{{notice}}</p>
+</main><script type="module" src="/ui-kit.js"></script></body></html>
