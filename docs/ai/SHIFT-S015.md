@@ -2,7 +2,7 @@
 
 > 狀態：實作與自動測試完成，待瀏覽器與人工驗收；日期：2026-12-13。
 > 分支：feat/SHIFT-S015-frontend-redesign；起點：origin/develop（6ad9afa）。
-> 依據：本人已核准的高保真畫板，收錄於 docs/design/hifi/；規格見 [SHIFT-S015-frontend-redesign.md](../design/SHIFT-S015-frontend-redesign.md)。
+> 依據：本人已核准的高保真畫板（Claude 設計畫板「AgentCraft 七個產品設計提案」）；規格見 [SHIFT-S015-frontend-redesign.md](../design/SHIFT-S015-frontend-redesign.md)。
 
 ## 目標
 
@@ -14,7 +14,7 @@
 
 - 時段檢視：班別 × 日期，每格列出同時段所有人員與「已排 / 需求」、不足名額以「＋ 補人」空位呈現，可與員工 × 日期檢視切換（每時段需求已在契約內，不需改後端）。
 - 請假：已核准移出並留空位、待審標示、時段檢視「請假」列、補人候選排除請假者。後端沒有請假資料，前端先定義資料形狀並頁面內暫存；請假 API 與自動排班排除列入「這次不做」。
-- 參考畫板 docs/design/hifi/ShiftFlowSlots.dc.html。
+- 參考設計畫板「AgentCraft 七個產品設計提案」的 ShiftFlowSlots。
 
 ## 範圍外與需人工決定
 
@@ -28,7 +28,7 @@
 
 ## 進度
 
-- [x] 建立 worktree 與分支，收錄畫板檔至 docs/design/hifi/。
+- [x] 建立 worktree 與分支（畫板副本曾收錄於 docs/design/hifi/，2026-12-15 依本人決定移除，改以設計畫板為準）。
 - [x] 撰寫規格與對比度實算（python3）。
 - [x] 前端實作與 Node 自動測試（34 項通過）。
 - [x] 瀏覽器畫面抽查（模擬 API，見下方）。

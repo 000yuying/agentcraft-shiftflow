@@ -2,7 +2,7 @@
 
 > 狀態：已實作，待審查；日期：2026-12-13；任務：SHIFT-S015。
 > 使用對象：實作工程師（含 Codex）、審查者、PM。
-> 設計來源：`docs/design/hifi/ShiftFlowHiFi.dc.html`（淺色）、`ShiftFlowHiFiDark.dc.html`（深色，包裝同一份畫板）、`Logos.dc.html`（ShiftFlow Logo 定案）、`ShiftFlowSlots.dc.html`（時段檢視與請假列，本人追加）。
+> 設計來源：設計畫板「AgentCraft 七個產品設計提案」的 `ShiftFlowHiFi`（淺色）、`ShiftFlowHiFiDark.dc.html`（深色，包裝同一份畫板）、`Logos.dc.html`（ShiftFlow Logo 定案）、`ShiftFlowSlots.dc.html`（時段檢視與請假列，本人追加）。
 > 本規格取代 `docs/design/brand.md` 的配色段落（原 #2541D6／#8EA2FF）；brand.md 其餘元件狀態規則仍有效。
 
 ## 1. 這份文件在說什麼
@@ -258,7 +258,7 @@ ShiftFlow 排班系統的週班表要改成「一眼看出哪一天、哪一班�
   - 空位：需求 − 已排的每個名額各畫一個虛線「＋ 補人」空位（高 30px、圓角 8px、1.5px 虛線 `--ac-danger`、`--ac-danger` 字）。管理者為按鈕，點擊開啟該班次的可補人選抽屜（同 10.2，`aria-label="週六 12/12 中班補人，第 2 個空位"`）；檢視者顯示同樣外觀的文字「缺 1 人」，不可點。
   - 搜尋時只顯示符合的 chip，人數與空位仍以全部人員計算。
 - **資料**：每時段需求已存在（`workspace.demand["日期_班別"]`／求解契約 `shifts[].demand`），已排人員來自 `effectiveAssignments`，**不需改後端**。新增純函式 `slotGrid(payload, assignments, identities)`：回傳 `[{ type, cells: [{ shiftId, date, demand, assigned, missing, workers: [{ id, name, code, dup, manual }] }] }]`，比對一律用 `worker.id`；需單元測試（多人同時段、不足名額數、同名兩人各自出現、暫排標記）。
-- **與畫板**（`docs/design/hifi/ShiftFlowSlots.dc.html`）：採用其格子樣式——班別欄底色＝班別底色，第二行時段、第三行「每格需 N 人」（每天需求相同時；不同時省略）；人員 chip 高 30px、圓角 8px、班別底色＋班別字色、左側 18px 圓形頭像字；格子有缺額時外框 1.5px `--ac-danger`、右上 8px 圓點（缺額 `--ac-danger`、足額 `--ac-success`），人數字 12px／700。人數文字格式「2 / 3 人」，超過需求加「· 超額」，有人因已核准請假移出時加「· 黃以安請假」。畫板的頂部 72px 橫列與「信義店」字樣不採用（沿用側欄版面，系統沒有門市資料）；畫板 Logo 比例略有差異，以 Logos.dc.html 為準。
+- **與畫板**（設計畫板 `ShiftFlowSlots`）：採用其格子樣式——班別欄底色＝班別底色，第二行時段、第三行「每格需 N 人」（每天需求相同時；不同時省略）；人員 chip 高 30px、圓角 8px、班別底色＋班別字色、左側 18px 圓形頭像字；格子有缺額時外框 1.5px `--ac-danger`、右上 8px 圓點（缺額 `--ac-danger`、足額 `--ac-success`），人數字 12px／700。人數文字格式「2 / 3 人」，超過需求加「· 超額」，有人因已核准請假移出時加「· 黃以安請假」。畫板的頂部 72px 橫列與「信義店」字樣不採用（沿用側欄版面，系統沒有門市資料）；畫板 Logo 比例略有差異，以 Logos.dc.html 為準。
 - 員工編號 chip 受「這次不做」限制：目前契約沒有編號，chip 只顯示姓名；`code` 欄位到位後自動顯示。
 
 
