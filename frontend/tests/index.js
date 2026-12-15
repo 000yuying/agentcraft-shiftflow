@@ -8,3 +8,5 @@ import "./demo.test.mjs";
 
 import "./redesign.test.mjs";
 import './staff.test.mjs';
+
+import "./ui.test.mjs";
