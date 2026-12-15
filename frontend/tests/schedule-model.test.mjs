@@ -156,7 +156,13 @@ test("深淺色五種班別文字與底色均達 WCAG AA", async () => {
   };
   for (const [theme, overrides] of Object.entries(themes)) {
     const tokens = { ...themes.light, ...overrides };
-    for (const [name, ink] of [["early", "primary"], ["mid", "success"], ["late", "late"], ["amber", "amber"], ["rose", "rose"]]) {
+    for (const [name, ink] of [
+      ["early", "early"],
+      ["mid", "mid"],
+      ["late", "late"],
+      ["amber", "amber"],
+      ["rose", "rose"],
+    ]) {
       const values = [tokens[`--ac-${name}-bg`], tokens[`--ac-${ink}`]].map(luminance).sort((a, b) => b - a);
       const ratio = (values[0] + 0.05) / (values[1] + 0.05);
       assert.ok(ratio >= 4.5, `${theme} ${name}: ${ratio.toFixed(2)}:1`);

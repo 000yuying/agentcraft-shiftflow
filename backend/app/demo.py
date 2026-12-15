@@ -12,7 +12,7 @@ ACCOUNTS = (
 PASSWORD_ENV = 'SHIFTFLOW_DEMO_PASSWORD'
 # 與 frontend/schedule-model.js 的 demoWorkspace() 相同；tests/test_demo.py 以 Node 實際比對兩邊一致。
 WORKERS = ('林沐晴', '陳星禾', '黃以安', '張予晨', '李書澄', '王若竹', '吳映彤', '劉景川', '蔡知夏', '楊沛然', '許念秋', '鄭宇森')
-TYPES = ({'name': '早班', 'time': '07:00–15:00', 'color': 'early'},
+TYPES = ({'name': '早班', 'time': '07:00–15:00', 'color': 'amber'},
          {'name': '中班', 'time': '15:00–23:00', 'color': 'mid'},
          {'name': '晚班', 'time': '23:00–07:00', 'color': 'late'})
 START = '2026-12-07'

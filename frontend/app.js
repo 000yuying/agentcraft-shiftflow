@@ -1,5 +1,14 @@
 import { createApp, ref, computed, watch, nextTick } from "/vue.js";
 import {
+  slotGrid,
+  leavesOn,
+  applyLeaves,
+  workerIdentities,
+  shiftHours,
+  effectiveAssignments,
+  coverage,
+  shortShifts,
+  candidates,
   createAutosave,
   legacyWorkspace,
   workspaceStep,
@@ -12,7 +21,6 @@ import {
   weekdays,
   toPayload,
   calendar,
-  summary,
   diagnostics,
   dailyStaffing,
   workloads,
@@ -62,11 +70,106 @@ const workspaceApp = {
       busy = ref(false),
       slow = ref(false),
       menu = ref(false);
+    const leaves = ref([]),
+      leaveForm = ref(null),
+      view = ref("workers");
+    try {
+      if (localStorage.getItem("shiftflow-schedule-view") === "slots")
+        view.value = "slots";
+    } catch {}
+    watch(view, (v) => {
+      try {
+        localStorage.setItem("shiftflow-schedule-view", v);
+      } catch {}
+    });
+    const manual = ref([]),
+      selected = ref(null),
+      candidatePanel = ref(null),
+      panelTitle = ref(null),
+      scheduleMessage = ref(null);
+    const narrow = ref(matchMedia("(max-width: 1023px)").matches);
+    matchMedia("(max-width: 1023px)").addEventListener(
+      "change",
+      (e) => (narrow.value = e.matches),
+    );
+    let trigger;
+    // 開啟指定班次的補人抽屜並移入焦點。
+    async function openCandidates(id, event) {
+      if (!manager || !result.value || busy.value) return;
+      trigger = event?.currentTarget;
+      selected.value = id;
+      placePopover();
+      await nextTick();
+      panelTitle.value?.focus();
+    }
+    // 桌面版把補人視窗放在按下的格子旁邊（右側放不下就放左側），不擠壓班表。
+    const popStyle = ref({});
+    function placePopover() {
+      if (narrow.value || !trigger?.getBoundingClientRect) {
+        popStyle.value = {};
+        return;
+      }
+      const r = trigger.getBoundingClientRect();
+      const width = 340, gap = 8, margin = 16;
+      const height = Math.min(560, innerHeight - margin * 2);
+      let left = r.right + gap;
+      if (left + width > innerWidth - margin) left = r.left - gap - width;
+      left = Math.max(margin, Math.min(left, innerWidth - margin - width));
+      const top = Math.max(margin, Math.min(r.top, innerHeight - margin - height));
+      popStyle.value = {
+        left: `${left + scrollX}px`,
+        top: `${top + scrollY}px`,
+        width: `${width}px`,
+        maxHeight: `${height}px`,
+      };
+    }
+    addEventListener("pointerdown", (e) => {
+      if (!selected.value || narrow.value) return;
+      if (candidatePanel.value?.contains(e.target)) return;
+      if (e.target.closest?.("[aria-controls='candidate-panel']")) return;
+      closeCandidates();
+    });
+    addEventListener("resize", () => selected.value && placePopover());
+    // 關閉補人抽屜並還原可用的觸發焦點。
+    async function closeCandidates() {
+      selected.value = null;
+      await nextTick();
+      (trigger?.isConnected ? trigger : scheduleMessage.value)?.focus();
+    }
+    addEventListener("keydown", (e) => {
+      if (!selected.value) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeCandidates();
+      }
+      if (e.key === "Tab" && narrow.value) {
+        const nodes = [
+          ...candidatePanel.value.querySelectorAll("button,a[href]"),
+        ];
+        const first = nodes[0],
+          last = nodes.at(-1);
+        if (
+          e.shiftKey &&
+          (document.activeElement === first ||
+            document.activeElement === panelTitle.value)
+        ) {
+          e.preventDefault();
+          last?.focus();
+        } else if (
+          !e.shiftKey &&
+          (document.activeElement === last ||
+            document.activeElement === panelTitle.value)
+        ) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    });
     const pages = {
       schedule: "週班表",
       workers: "員工",
       types: "班別",
-      demand: "需求",
+      demand: "人力需求",
     };
     const search = ref("");
     const dark = ref(document.documentElement.dataset.theme === "dark");
@@ -120,18 +223,40 @@ const workspaceApp = {
         ? location.hash.slice(1)
         : "schedule";
       if (menu.value) closeMenu();
+      if (selected.value) closeCandidates();
     }
     route();
     addEventListener("hashchange", route);
-    const saveStatus = ref("已儲存"),
+    const storedStatus = ref(""),
+      online = ref(globalThis.navigator?.onLine !== false),
+      loading = ref(false),
       loaded = ref(false),
       legacy = ref(null);
+    const saveStatus = computed(() => {
+      if (!online.value)
+        return !manual.value.length && !leaves.value.length &&
+          (storedStatus.value === "已儲存" || !storedStatus.value)
+          ? "目前離線"
+          : "離線，尚未儲存";
+      return loaded.value ? storedStatus.value : "";
+    });
     const saver = createAutosave(
-      (value) => api("/api/workspace", { workspace: value }, "PUT"),
       (value) => {
-        saveStatus.value = value;
+        if (!online.value) throw Error("目前離線");
+        return api("/api/workspace", { workspace: value }, "PUT");
+      },
+      (value) => {
+        storedStatus.value = value;
       },
     );
+    // 恢復連線後補送尚未保存的工作資料。
+    addEventListener("offline", () => {
+      online.value = false;
+    });
+    addEventListener("online", async () => {
+      online.value = true;
+      if (manager && loaded.value && saver.dirty()) await saver.flush();
+    });
     const step = computed(() => workspaceStep(workspace.value));
     const completelyEmpty = computed(
       () =>
@@ -140,7 +265,7 @@ const workspaceApp = {
         !Object.keys(workspace.value.demand).length,
     );
     addEventListener("beforeunload", (event) => {
-      if (saver.dirty()) {
+      if (saver.dirty() || manual.value.length || leaves.value.length) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -149,6 +274,8 @@ const workspaceApp = {
       return saver.flush();
     }
     async function loadWorkspace() {
+      if (loading.value) return;
+      loading.value = true;
       try {
         const saved = await api("/api/workspace");
         if (saved.workspace) workspace.value = saved.workspace;
@@ -162,9 +289,12 @@ const workspaceApp = {
           } catch {}
         }
         loaded.value = true;
+        storedStatus.value = "已儲存";
         error.value = "";
       } catch {
-        error.value = "無法載入工作資料，請重試。";
+        error.value = "這次無法讀取工作資料，不代表資料已遺失，請重試。";
+      } finally {
+        loading.value = false;
       }
     }
     function importLegacy() {
@@ -175,6 +305,14 @@ const workspaceApp = {
     watch(
       workspace,
       () => {
+        // 請假與工作資料無關，保留；已刪除員工的請假一併移除。
+        leaves.value = leaves.value.filter((l) =>
+          workspace.value.workers.some(
+            (w) => (w.code ?? w.name.trim()) === l.worker_id,
+          ),
+        );
+        manual.value = [];
+        selected.value = null;
         result.value = null;
         if (manager && loaded.value) saver.mark(workspace.value);
         notice.value = "";
@@ -202,26 +340,214 @@ const workspaceApp = {
         };
       }
     });
-    const workload = computed(() => workloads(payload.value, result.value));
-    const staffing = computed(() => dailyStaffing(payload.value, result.value));
+    const workload = computed(() =>
+      workloads(payload.value, assignments.value),
+    );
+    const staffing = computed(() =>
+      dailyStaffing(payload.value, assignments.value),
+    );
     const filteredWorkers = computed(() =>
       workspace.value.workers
         .map((p, i) => ({ ...p, index: i }))
-        .filter((p) => p.name.includes(search.value.trim())),
+        .filter((p) =>
+          `${p.name} ${p.code ?? ""}`.includes(search.value.trim()),
+        ),
     );
+    const leaveResult = computed(() =>
+      applyLeaves(
+        payload.value,
+        effectiveAssignments(payload.value, result.value, manual.value),
+        leaves.value,
+      ),
+    );
+    const assignments = computed(() => leaveResult.value.assignments);
+    const identities = computed(() =>
+      workerIdentities(workspace.value.workers),
+    );
+    const cover = computed(() => coverage(payload.value, assignments.value));
+    const shortages = computed(() =>
+      shortShifts(payload.value, assignments.value),
+    );
+    const selectedShift = computed(() =>
+      payload.value.shifts.find((s) => s.id === selected.value),
+    );
+    const people = computed(() =>
+      candidates(
+        payload.value,
+        assignments.value,
+        selected.value,
+        leaves.value,
+      ).map((p) => ({ ...p, ...identities.value.find((w) => w.id === p.id) })),
+    );
+    const slots = computed(() =>
+      slotGrid(payload.value, assignments.value, identities.value),
+    );
+    // 依姓名與編號篩選時段人員。
+    function matches(p) {
+      return `${p.name} ${p.code ?? ""}`.includes(search.value.trim());
+    }
+    // 取得員工指定日期的請假。
+    function leaveFor(id, date) {
+      return leaves.value.find((l) => l.worker_id === id && l.date === date);
+    }
+    // 列出因核准請假而移出班次的人員。
+    function removedNames(shiftId) {
+      return leaveResult.value.removed
+        .filter((r) => r.shift_id === shiftId)
+        .map((r) =>
+          personLabel(identities.value.find((w) => w.id === r.worker_id)),
+        )
+        .join("、");
+    }
+    // 列出請假員工當日原排的班別。
+    function originalShifts(id, date) {
+      return leaveResult.value.removed
+        .filter((r) => r.worker_id === id && r.shift_id.startsWith(date + "_"))
+        .map((r) => r.shift_id.slice(11))
+        .join("、");
+    }
+    // 檢查整週各日需求是否相同。
+    function sameDemand(cells) {
+      return new Set(cells.map((c) => c.demand)).size === 1;
+    }
+    // 準備請假表單並聚焦員工選單。
+    async function openLeave(date) {
+      leaveForm.value = {
+        date,
+        worker_id: identities.value[0]?.id,
+        kind: "特休",
+        status: "approved",
+      };
+      await nextTick();
+      document.querySelector("#leave-worker")?.focus();
+    }
+    // 驗證並登記頁面內的請假資料。
+    function saveLeave() {
+      const l = leaveForm.value;
+      if (!manager || !l || !identities.value.some((w) => w.id === l.worker_id))
+        return;
+      if (
+        leaves.value.some(
+          (p) => p.worker_id === l.worker_id && p.date === l.date,
+        )
+      ) {
+        error.value = "同一位員工同一天只能登記一筆請假。";
+        return;
+      }
+      leaves.value.push({ ...l });
+      leaveForm.value = null;
+      error.value = "";
+      notice.value = "請假資料尚未儲存；目前只存在這個頁面。";
+      if (selected.value) closeCandidates();
+    }
+    // 移除指定的頁面內請假資料。
+    function removeLeave(l) {
+      if (manager) leaves.value = leaves.value.filter((p) => p !== l);
+    }
+    // 組合姓名與可用的員工編號。
+    const personLabel = (p) => {
+      return p.code ? `${p.name}（${p.code}）` : p.name;
+    };
+    // 組合班次日期、星期與名稱。
+    function shiftLabel(s) {
+      return `${dayWeek(s.date)} ${s.name ?? s.id.slice(11)}`;
+    }
+    // 日期一律顯示為「12/07」，需要星期時為「12/07 週一」。
+    function md(date) {
+      return date ? `${date.slice(5, 7)}/${date.slice(8, 10)}` : "";
+    }
+    function dayWeek(date) {
+      return date
+        ? `${md(date)} 週${weekdays[(new Date(date).getUTCDay() + 6) % 7]}`
+        : "";
+    }
+    // 將符合資格的員工暫排到缺額班次。
+    async function assignPerson(p) {
+      if (
+        !manager ||
+        !people.value.some((w) => w.id === p.id) ||
+        !shortages.value.some((s) => s.id === selected.value)
+      )
+        return;
+      const label = shiftLabel(selectedShift.value);
+      manual.value.push({ shift_id: selected.value, worker_id: p.id });
+      notice.value = `已把 ${personLabel(
+        p,
+      )} 暫時排入${label}，尚未儲存到伺服器。`;
+      await closeCandidates();
+    }
+    // 取得指定日期的人力統計。
+    function dayShifts(day) {
+      return staffing.value.filter((s) => s.date === day);
+    }
+    // 產生每日覆蓋率的無障礙說明。
+    function dayLabel(day) {
+      return (
+        `週${weekdays[(new Date(day).getUTCDay() + 6) % 7]}：` +
+        dayShifts(day)
+          .map(
+            (s) =>
+              `${s.name}${
+                s.demand === 0
+                  ? "無需求"
+                  : s.short
+                  ? `缺 ${s.demand - s.assigned} 人`
+                  : "足額"
+              }`,
+          )
+          .join("，")
+      );
+    }
+    // 取得指定日期的缺額班次。
+    function gaps(day) {
+      return shortages.value.filter((s) => s.date === day);
+    }
+    const today = new Date().toLocaleDateString("sv-SE");
     const rows = computed(() =>
-      payload.value.shifts.length
-        ? calendar(payload.value, result.value)
-            .filter((row) => row.name.includes(search.value.trim()))
-            .map((row) => ({
-              ...row,
-              ...workload.value.find((w) => w.name === row.name),
-            }))
-        : [],
+      calendar(payload.value, assignments.value)
+        .map((row, index) => {
+          const person = identities.value.find((w) => w.id === row.id),
+            load = workload.value.find((w) => w.name === row.id);
+          const hours = row.cells
+            .flat()
+            .map((s) =>
+              shiftHours(
+                workspace.value.types.find((t) => t.name === s.name)?.time,
+              ),
+            );
+          const sub = workspace.value.types.some(
+            (t) => shiftHours(t.time) === null,
+          )
+            ? `已排 ${load.assigned}／上限 ${load.max} 班`
+            : `${hours.reduce((n, h) => n + h, 0)} 小時 · ${load.assigned}／${
+                load.max
+              } 班`;
+          return {
+            ...row,
+            ...load,
+            ...person,
+            index,
+            sub: [person?.code, person?.role, sub].filter(Boolean).join(" · "),
+            cells: row.cells.map((cell) =>
+              cell.map((s) => ({
+                ...s,
+                time: workspace.value.types.find((t) => t.name === s.name)
+                  ?.time,
+                manual: manual.value.some(
+                  (a) => a.shift_id === s.id && a.worker_id === row.id,
+                ),
+              })),
+            ),
+          };
+        })
+        .filter((row) =>
+          `${row.name} ${row.code ?? ""}`.includes(search.value.trim()),
+        ),
     );
     const printedAt = ref("");
     async function printSchedule() {
-      if (page.value !== "schedule" || result.value?.status !== "feasible" || !rows.value.length) return;
+      if (page.value !== "schedule" || !result.value || !rows.value.length)
+        return;
       printedAt.value = new Intl.DateTimeFormat("zh-TW", {
         dateStyle: "medium",
         timeStyle: "short",
@@ -229,13 +555,10 @@ const workspaceApp = {
       await nextTick();
       window.print();
     }
-    const stats = computed(() => summary(payload.value, result.value));
     const missing = computed(() => diagnostics(payload.value, result.value));
     const title = computed(() =>
       page.value === "schedule"
-        ? `${days.value[0]?.slice(5).replace("-", "/")}－${days.value[6]
-            ?.slice(5)
-            .replace("-", "/")} 週班表`
+        ? `${md(days.value[0])} – ${md(days.value[6])} 週班表`
         : pages[page.value],
     );
     // 載入合成示範資料。
@@ -253,6 +576,10 @@ const workspaceApp = {
     // 驗證需求並產生可行班表。
     async function solve() {
       if (busy.value || !loaded.value) return;
+      if (manual.value.length && !confirm("暫排內容尚未儲存，確定要清除嗎？"))
+        return;
+      manual.value = [];
+      selected.value = null;
       error.value = "";
       notice.value = "";
       busy.value = true;
@@ -261,14 +588,14 @@ const workspaceApp = {
         toPayload(workspace.value);
         if (!(await saver.flush()))
           throw Error("工作資料尚未儲存，請先重試儲存。");
-        saveStatus.value = "儲存中…";
+        storedStatus.value = "儲存中…";
         const saved = await api(
           "/api/workspace",
           { workspace: workspace.value, generate: true },
           "PUT",
         );
         result.value = saved.result;
-        saveStatus.value = "已儲存";
+        storedStatus.value = "已儲存";
         if (result.value.status === "unknown")
           error.value =
             "這次未能在時間內排出班表，請再試一次，或到需求頁減少需求。";
@@ -278,7 +605,7 @@ const workspaceApp = {
         else notice.value = "班表已產生並自動儲存。";
       } catch (e) {
         error.value = e.message || "連線失敗，請稍後再試。";
-        if (!saver.dirty()) saveStatus.value = "已儲存";
+        if (!saver.dirty()) storedStatus.value = "已儲存";
       } finally {
         clearTimeout(timer);
         slow.value = false;
@@ -288,7 +615,11 @@ const workspaceApp = {
     // 撤銷工作階段並回到登入頁。
     async function logout() {
       try {
-        if (saver.dirty() && !confirm("還有未儲存的修改，確定登出嗎？")) return;
+        if (
+          (saver.dirty() || manual.value.length || leaves.value.length) &&
+          !confirm("還有未儲存的修改，確定登出嗎？")
+        )
+          return;
         await api("/api/auth/logout", {});
         location.replace("/login");
       } catch (e) {
@@ -311,6 +642,7 @@ const workspaceApp = {
               days: [0, 1, 2, 3, 4, 5, 6],
             }
           : JSON.parse(JSON.stringify(workspace.value.workers[index]));
+      revealForm("worker-form");
     }
     // 驗證並儲存員工資料。
     function submitWorker() {
@@ -342,6 +674,16 @@ const workspaceApp = {
         index < 0
           ? { name: "", time: "", color: "early" }
           : { ...workspace.value.types[index] };
+      revealForm("type-form");
+    }
+    // 開啟表單後捲到表單並聚焦第一個欄位，避免表單出現在畫面外像是沒反應。
+    async function revealForm(id) {
+      await nextTick();
+      const form = document.getElementById(id);
+      if (!form) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      form.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      form.querySelector("input, select, textarea")?.focus({ preventScroll: true });
     }
     // 儲存班別並同步員工與需求引用。
     function submitType() {
@@ -387,23 +729,42 @@ const workspaceApp = {
     function color(name) {
       return colorForType(workspace.value.types, name);
     }
-    // 判斷當日是否有未滿需求。
-    function dailyShort(day) {
-      return staffing.value.filter((s) => s.date === day).some((s) => s.short);
-    }
-    // 顯示當日已排與需求總數。
-    function daily(day) {
-      const shifts = payload.value.shifts.filter((s) => s.date === day);
-      return `${
-        result.value?.status === "feasible"
-          ? result.value.assignments
-              .filter((a) => a.date === day)
-              .reduce((n, a) => n + a.worker_ids.length, 0)
-          : 0
-      }／${shifts.reduce((n, s) => n + s.demand, 0)}`;
-    }
     await loadWorkspace();
     return {
+      leaves,
+      leaveForm,
+      view,
+      identities,
+      slots,
+      matches,
+      leavesOn,
+      leaveFor,
+      removedNames,
+      originalShifts,
+      sameDemand,
+      openLeave,
+      saveLeave,
+      removeLeave,
+      manual,
+      selected,
+      candidatePanel,
+      panelTitle,
+      scheduleMessage,
+      narrow,
+      popStyle,
+      openCandidates,
+      closeCandidates,
+      cover,
+      shortages,
+      selectedShift,
+      people,
+      personLabel,
+      shiftLabel,
+      assignPerson,
+      dayShifts,
+      dayLabel,
+      gaps,
+      today,
       shiftColors,
       shiftColor,
       search,
@@ -413,10 +774,11 @@ const workspaceApp = {
       menuButton,
       openMenu,
       closeMenu,
+      md,
+      dayWeek,
       filteredWorkers,
       workload,
       staffing,
-      dailyShort,
       identity,
       manager,
       workspace,
@@ -432,13 +794,14 @@ const workspaceApp = {
       weekdays,
       title,
       rows,
-      stats,
       printedAt,
       printSchedule,
       missing,
       demo,
       solve,
       saveStatus,
+      online,
+      loading,
       retrySave,
       loaded,
       loadWorkspace,
@@ -456,7 +819,6 @@ const workspaceApp = {
       submitType,
       removeType,
       color,
-      daily,
     };
   },
 };

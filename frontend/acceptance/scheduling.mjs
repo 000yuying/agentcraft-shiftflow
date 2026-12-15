@@ -49,7 +49,7 @@ async function login(page, viewer = false) {
 async function stored(page) {
   await page.waitForFunction(() =>
     [...document.querySelectorAll("[role=status]")].some(
-      (n) => n.textContent === "已儲存",
+      (n) => n.textContent.trim() === "✓ 已儲存",
     ),
   );
 }
@@ -189,7 +189,7 @@ try {
     assert.equal(await viewer.locator(".calendar tbody tr").count(), 12);
     assert.match(
       await viewer.locator(".legend .shift-rose").textContent(),
-      /早班 · 07:00–15:00/,
+      /早班 07:00–15:00/,
     );
     for (const name of ["產生班表", "載入示範資料", "保存班表"])
       assert.equal(
@@ -207,9 +207,9 @@ try {
     await page.getByRole("button", { name: "產生班表", exact: true }).click();
     await page.getByRole("alert").waitFor();
     await page.getByText(/需求 13 人，可用 12 人，缺 1 人/).waitFor();
-    assert.equal(await page.locator(".calendar").count(), 0);
+    assert.equal(await page.locator(".calendar").count(), 1);
     await noOverflow(page);
-    if (viewport.width < 640) {
+    if (viewport.width < 1024) {
       await page.getByRole("button", { name: "切換導覽選單" }).click();
       assert.ok(
         await page.evaluate(() =>
