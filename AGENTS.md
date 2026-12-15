@@ -13,21 +13,6 @@ Commit 標題包含實際任務編號；新任務先登記唯一編號。人工�
 
 ## UI 元件與圖示規範
 
-依共用工程規範 docs/design/ui-components.md（0.9.0 起；本專案快照同步前以該 Repo 為準），本人 2026-12-15 制定。本節只列摘要，全文不在此重貼。
+依共用工程規範 `docs/design/ui-components.md`（0.9.0 起，快照同步前以該 Repo 為準），本節只記本專案的選擇。現況盤點與遷移順序見 `docs/design/ui-inventory.md`。
 
-1. Icon 全站統一使用 Lucide；禁止自行繪製 SVG、使用 Emoji 或文字符號模擬 Icon，品牌 Logo 可例外。
-2. 優先採用成熟元件庫的標準實作，不自行從零實作基礎元件；新增套件須先確認相容性、維護狀態、授權與大小，並經本人核准。
-3. 色彩、字級、間距、圓角、Icon 尺寸與深淺色模式以 `--ac-*` 設計變數為唯一來源；字型自帶（Inter，OFL），不連外部字型服務。
-4. 管理後台以操作效率、清晰度與一致性為優先，避免處處卡片、漸層背景、大圓角與重陰影；設計畫板「AgentCraft 七個產品設計提案」僅作視覺參考，不搬 HTML。改版先盤點現有 UI（見 docs/design/ui-inventory.md），保留既有業務功能。
-
-ShiftFlow 技術組合（本人指定；目標組合尚未導入）：
-
-| 項目 | 現況／指定方向 |
-| --- | --- |
-| 後端 | FastAPI（Python），目前以 FileResponse 提供前端檔案 |
-| 前端 | Vue 3；目前為 `frontend/index.html` 與 `app.js`，無建置步驟；另開工單遷移 Vite |
-| UI 與樣式 | Vite 遷移後採 Tailwind CSS + shadcn-vue（底層 Reka UI） |
-| Icon | Lucide（指定 `@lucide/vue`；實際套件識別與相容性於新增前核實並經本人核准） |
-| 字型 | 自帶 Inter（OFL） |
-
-過渡規則（Vite 遷移完成前）：不再新增自刻基礎元件；Icon 使用 Lucide 原始 SVG（不得自行改繪路徑）；彈窗使用原生 `dialog`。
+本專案採用：Vue 3，另開工單遷移到 Vite 後改用 Tailwind CSS + shadcn-vue；圖示用 Lucide；自帶 Inter 字型。遷移完成前，彈窗用原生 `dialog`，圖示用 Lucide 原始 SVG。
