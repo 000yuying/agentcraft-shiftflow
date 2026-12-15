@@ -144,3 +144,12 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S037 第二輪初驗修正（2026-12-15）
 
 依本人決定移除「關於此示範」頁尾，保留公開示範橫幅；修正技能分級配色、五個篩選單列、異動日期與摘要、側欄圖示及基本資料分組。保留上一輪未提交修改；前端 npm test 58 通過、0 失敗，規範一致性與語法檢查通過。驗收腳本已更新；Chromium 沙箱權限失敗，提權重試遭 approval request failed，四種寬度與深淺色實際畫面待驗收。Portal 同步亦因提權失敗未執行，詳見任務紀錄「第二輪初驗修正」。未 commit／push、合併或發布。
+
+## 合併紀錄：SHIFT-S015、S036、S037（2026-12-15）
+
+- **SHIFT-S015 前端改版**：[PR #12](https://github.com/000yuying/agentcraft-shiftflow/pull/12) 已合併至 develop（`8bf9699`）。本人決定作為**中間版本**合併：2026-12-14 以設計稿逐頁比對時，週班表、時段檢視、登入等頁面仍與設計稿不同，設計稿驗收未通過，後續由各頁工單逐頁對齊。合併前已依本人決定移除 `docs/design/hifi/` 設計稿 HTML 副本。
+- **SHIFT-S036 員工資料後端**：[PR #13](https://github.com/000yuying/agentcraft-shiftflow/pull/13) 已合併。後端 117 項通過；2 項 PostgreSQL 整合測試需專用 `DATABASE_URL`，本機未執行。
+- **SHIFT-S037 員工資料前端**：[PR #15](https://github.com/000yuying/agentcraft-shiftflow/pull/15) 已合併。前端 58 項通過；驗收腳本 1440／1024／768／390 淺深色 8 組通過；兩輪設計稿初驗（SFStaff／SFStaffMobile）通過；本人 2026-12-15 本機檢查通過。
+- **合併基底更正**：#13、#15 為疊加 PR，合併時基底尚未改為 develop，分別合併進 `feat/SHIFT-S015-frontend-redesign` 與 `feat/SHIFT-S036-staff-profile`，未進入 develop。改由 `feat/SHIFT-S036-staff-profile` → develop 的 PR 補入 S036 與 S037 全部提交（含本紀錄）。
+- 重複開立的 PR #14（與 #13 同分支）已關閉。
+- Portal 全域進度待 Portal 工作目錄同步後補記。
