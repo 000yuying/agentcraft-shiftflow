@@ -196,7 +196,7 @@ test("已核准請假移出所有當日指派及暫排，待審保留、缺額�
 });
 
 // 不啟動服務：執行真實 setup、Vue SSR 樣板及操作，HTTP 僅記錄既有契約。
-async function loadApp(role = "manager", onlyOne = false, options = {}) {
+export async function loadApp(role = "manager", onlyOne = false, options = {}) {
   const html = await readFile(
     new URL("../index.html", import.meta.url),
     "utf8",
@@ -208,6 +208,10 @@ async function loadApp(role = "manager", onlyOne = false, options = {}) {
   const listeners = {},
     calls = [];
   const workspace = demoWorkspace();
+  if (options.codeIdentity) {
+    workspace.workers.forEach((p,i) => { p.code = 'E-' + String(i+1).padStart(3,'0'); });
+    workspace.workers[1].name = workspace.workers[0].name;
+  }
   if (onlyOne) {
     for (const key of Object.keys(workspace.demand)) workspace.demand[key] = 0;
     workspace.demand["2026-12-07_早班"] = 1;
@@ -229,7 +233,7 @@ async function loadApp(role = "manager", onlyOne = false, options = {}) {
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: options.online !== false } });
   globalThis.fetch = async (path, requestOptions) => {
     calls.push({ path, options: requestOptions });
-    if (path === "/api/workspace" && options.failLoad) throw Error("讀取失敗");
+    if (path.startsWith("/api/workspace") && options.failLoad) throw Error("讀取失敗");
     return {
       ok: true,
       json: async () =>
@@ -274,7 +278,7 @@ async function loadApp(role = "manager", onlyOne = false, options = {}) {
     calls,
     listeners,
     render: () =>
-      renderToString(createSSRApp({ template, setup: () => state })),
+      renderToString(createSSRApp({ template, components: {StaffPage: {template:"<section>員工資料</section>"}}, setup: () => state })),
   };
 }
 test("真實 Vue 樣板呈現缺額、抽屜與暫排，操作不發出儲存請求並還原焦點", async () => {
@@ -539,7 +543,7 @@ test("手機姓名單行截斷、工時可換行，標題與管理表格套用�
   assert.match(overrides, /\.workers-table td:nth-child\(3\) \{ white-space:normal; overflow-wrap:anywhere/);
   assert.match(overrides, /\.types-table button \{ min-width:44px; min-height:44px/);
   const template = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(template, /<table class="workers-table">/);
+  assert.match(template, /<staff-page/);
   assert.match(template, /<table class="types-table">/);
 });
 
