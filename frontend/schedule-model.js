@@ -82,7 +82,7 @@ export function validate(w) {
     const names = items.map((x) => x.name.trim());
     if (
       names.some((n) => !n || n.length > limit) ||
-      new Set(names).size !== names.length
+      new Set(items.map(x => label === "員工" ? (x.code ?? x.name.trim()) : x.name.trim())).size !== names.length
     )
       errors.push(`${label}姓名或名稱不可空白、重複或過長。`);
   }
@@ -114,7 +114,7 @@ export function toPayload(w) {
   return {
     shifts,
     workers: w.workers.map((p) => ({
-      id: p.name.trim(),
+      id: p.code ?? p.name.trim(),
       max_shifts: Math.min(p.max, shifts.length),
       available: shifts
         .filter(

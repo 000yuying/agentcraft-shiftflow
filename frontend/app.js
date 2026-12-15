@@ -58,10 +58,173 @@ async function api(path, body, method = "POST") {
   if (!response.ok) throw Error(value.error || "操作失敗，請稍後再試。");
   return value;
 }
+// 員工頁以固定編號識別；完整 PUT 保留所有未編輯欄位。
+const staffPage = {
+  template: document.querySelector('#staff-template').innerHTML,
+  props: ['workspace', 'prepare', 'refresh', 'logout', 'sync', 'dirtyChange'],
+  setup(props) {
+    const items = ref([]), options = ref({roles: [], skills: [], stores: [], skill_levels: []});
+    const draft = ref(null), original = ref(''), historyItems = ref([]);
+    const query = ref(''), filter = ref('全部'), tab = ref('職別與技能');
+    const loading = ref(false), detailLoading = ref(false), saving = ref(false), message = ref(''), failure = ref('');
+    const mobileDetail = ref(false), storeName = ref(''), documentView = ref(null);
+    const dirty = computed(() => draft.value && JSON.stringify(draft.value) !== original.value);
+    const duplicates = (person) => items.value.filter(p => p.name === person.name && p.code !== person.code);
+    const filtered = computed(() => items.value.filter(p => {
+      const q = query.value.trim().toLocaleLowerCase();
+      return matchesFilter(p, filter.value) &&
+        (!q || p.name.toLocaleLowerCase().includes(q) || p.code.toLocaleLowerCase().includes(q) || (/^\d{3}$/.test(q) && (p.phone || '').replace(/\D/g, '').endsWith(q)));
+    }));
+    const matchesFilter = (p, label) => label === '全部' || (label === '邀請中' ? p.account_status === 'invited' : label === '已停用' ? p.account_status === 'disabled' : p.employment_type === label);
+    const count = label => items.value.filter(p => matchesFilter(p, label)).length;
+    const skills = computed(() => [...new Set([...options.value.skills, ...Object.keys(draft.value?.skills || {})])]);
+    const stores = computed(() => [...new Set([...options.value.stores, ...(draft.value?.available_stores || [])])]);
+    const status = value => ({unlinked:'未連結帳號',invited:'邀請中',active:'已啟用',disabled:'已停用',missing:'缺少文件',pending:'待處理',valid:'有效',expired:'已過期',signed:'已簽署',unsigned:'未簽署'})[value] || value;
+    const date = value => value ? value.slice(0,10).replaceAll('-', '/') : '未知';
+    const documentDate = value => value ? value.replaceAll('-', '/') : '未設定';
+    const documentLabel = doc => doc.status === 'valid' && doc.valid_until ? '有效至 '+documentDate(doc.valid_until).slice(0,7) : status(doc.status)+(doc.valid_until?' · 有效至 '+documentDate(doc.valid_until).slice(0,7):doc.signed_on?' · '+documentDate(doc.signed_on):'');
+    const initial = p => p?.name?.slice(1,2) || p?.name?.slice(0,1) || '＋';
+    let selection = 0, selectedCode;
+    async function load() {
+      loading.value = true; failure.value = '';
+      try {
+        const [list, opts] = await Promise.all([api('/api/staff'), api('/api/staff/options')]);
+        items.value = list.items; options.value = opts; props.sync?.(list.items);
+        if (!draft.value && items.value.length && !mobileDetail.value) await pick(items.value[0], false);
+      } catch (e) { failure.value = e.message; }
+      finally { loading.value = false; }
+    }
+    function canLeave() { return !dirty.value || confirm('還有未儲存的員工資料，確定放棄修改嗎？'); }
+    async function focusForm(editName = false) {
+      await nextTick();
+      const form = document.querySelector('#staff-form');
+      form?.scrollIntoView({block:'start', behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+      form?.querySelector(editName ? '[name=staff-name]' : '#staff-detail-title')?.focus({preventScroll:true});
+    }
+    async function pick(person, reveal = true) {
+      if (saving.value || !canLeave()) return;
+      const request = ++selection; selectedCode = person.code; detailLoading.value = true;
+      failure.value = ''; message.value = ''; historyItems.value = []; draft.value = null;
+      try {
+        const [value, history] = await Promise.all([api('/api/staff/' + person.code), api('/api/staff/' + person.code + '/history')]);
+        if (request !== selection) return;
+        draft.value = value; original.value = JSON.stringify(value); historyItems.value = history.items;
+        tab.value = '職別與技能';
+        if (reveal) { mobileDetail.value = true; await focusForm(); }
+      } catch (e) { if (request === selection) failure.value = e.message; }
+      finally { if (request === selection) detailLoading.value = false; }
+    }
+    async function back() {
+      if (saving.value || !canLeave()) return;
+      ++selection; detailLoading.value = false; mobileDetail.value = false; draft.value = null; original.value = ''; failure.value = ''; message.value = '';
+      await nextTick();
+      const buttons = document.querySelector('.staff-roster')?.querySelectorAll?.('[data-staff-code]');
+      const target = Array.from(buttons || []).find(button => button.dataset.staffCode === selectedCode);
+      (target || document.querySelector('.staff-search'))?.focus();
+    }
+    async function add() {
+      if (saving.value || !canLeave()) return;
+      ++selection; detailLoading.value = false; historyItems.value = []; message.value = ''; failure.value = '';
+      draft.value = {name:'', max:5, types:props.workspace.types.map(t=>t.name), days:[0,1,2,3,4,5,6], role:null, employment_type:null, skills:{}, home_store:null, available_stores:[], hired_on:null, phone:null, email:null, emergency_contact:null, emergency_phone:null, documents:[], account_username:null, account_status:'unlinked', notification_channels:[], weekly_hours_limit:null, monthly_overtime_limit:null, active:true};
+      original.value = ''; tab.value = '基本資料'; mobileDetail.value = true; await focusForm(true);
+    }
+    function bump(skill) {
+      const levels = options.value.skill_levels;
+      draft.value.skills[skill] = levels[(levels.indexOf(draft.value.skills[skill] || '未具備') + 1) % levels.length];
+    }
+    function toggleStore(store) {
+      const d = draft.value;
+      if (d.available_stores.includes(store)) { d.available_stores = d.available_stores.filter(s=>s!==store); if(d.home_store === store) d.home_store = null; }
+      else d.available_stores.push(store);
+    }
+    function addStore() { const s = storeName.value.trim(); if(s && !draft.value.available_stores.includes(s)) draft.value.available_stores.push(s); storeName.value = ''; }
+    async function save(disable = false) {
+      if (!draft.value || saving.value) return;
+      if (!draft.value.name.trim()) { failure.value = '請填寫姓名。'; tab.value = '基本資料'; await focusForm(true); return; }
+      const form = document.querySelector('#staff-form');
+      if (form?.checkValidity && !form.checkValidity()) {
+        const invalid = form.querySelector(':invalid');
+        const panel = invalid?.closest('[role=tabpanel]');
+        if (panel) tab.value = panel.id.replace('staff-panel-', '');
+        await nextTick();
+        invalid?.focus(); invalid?.reportValidity();
+        return;
+      }
+      if (disable && !confirm('確定' + (draft.value.account_status === 'disabled' ? '恢復' : '停用') + '此員工帳號嗎？')) return;
+      saving.value = true; failure.value = ''; message.value = '';
+      const value = JSON.parse(JSON.stringify(draft.value));
+      for (const key of ['phone','email','emergency_contact','emergency_phone','hired_on','account_username','home_store']) if(!value[key]) value[key] = null;
+      for (const key of ['weekly_hours_limit','monthly_overtime_limit']) if(value[key] === '') value[key] = null;
+      if(disable) value.account_status = value.account_status === 'disabled' ? 'active' : 'disabled';
+      try {
+        if (!(await props.prepare())) throw Error('工作資料尚未儲存，請先重試儲存。');
+        const saved = await api(value.code ? '/api/staff/'+value.code : '/api/staff', value, value.code ? 'PUT' : 'POST');
+        draft.value = saved; original.value = JSON.stringify(saved);
+        message.value = '✓ 已儲存';
+        await load();
+        historyItems.value = (await api('/api/staff/'+saved.code+'/history')).items;
+        await props.refresh();
+      } catch(e) { failure.value = e.message; }
+      finally { saving.value = false; }
+    }
+    const fieldNames = {name:'姓名',code:'編號',role:'職別',employment_type:'僱用類型',skills:'技能',home_store:'主店',available_stores:'可上班門市',documents:'證照與文件',account_status:'帳號狀態',notification_channels:'通知方式',weekly_hours_limit:'每週工時上限',monthly_overtime_limit:'每月加班上限',active:'參與排班',max:'每週班數',types:'可上班別',days:'可上班星期',phone:'手機',email:'電子郵件',emergency_contact:'緊急聯絡人',emergency_phone:'緊急聯絡電話',hired_on:'到職日',account_username:'連結帳號',last_login_at:'最後登入'};
+    function historyLabel(h) {
+      return (h.fields || Object.keys(h.changes || {})).flatMap(field => {
+        const change = h.changes?.[field];
+        if (!change || !('before' in change) || !('after' in change)) return fieldNames[field] || '員工設定';
+        const {before, after} = change;
+        if (field === 'skills' && [before, after].every(v => v === null || (typeof v === 'object' && !Array.isArray(v)))) {
+          return [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])]
+            .filter(key => before?.[key] !== after?.[key])
+            .map(key => key+' 調整為「'+(after?.[key] || '未具備')+'」');
+        }
+        if (field === 'available_stores' && Array.isArray(before) && Array.isArray(after)) {
+          return [...after.filter(v=>!before.includes(v)).map(v=>'新增可上班門市：'+v), ...before.filter(v=>!after.includes(v)).map(v=>'移除可上班門市：'+v)];
+        }
+        // 聯絡資料僅列欄位，避免在摘要重複揭露個資。
+        if (['phone','email','emergency_contact','emergency_phone','account_username','documents'].includes(field)) return fieldNames[field];
+        return (fieldNames[field] || '員工設定')+'：'+changeValue(field,before)+' → '+changeValue(field,after);
+      }).join('、');
+    }
+    function changeValue(field, value) {
+      if (value === null || value === undefined) return '未設定';
+      if (typeof value === 'boolean') return value ? '是' : '否';
+      if (field === 'account_status') return status(value);
+      if (Array.isArray(value)) return value.map(v=> field === 'days' ? '星期'+['一','二','三','四','五','六','日'][v] : typeof v === 'object' ? v.name+'：'+status(v.status) : ({app:'App 推播',sms:'簡訊',email:'電子郵件'})[v] || v).join('、') || '無';
+      if (typeof value === 'object') return Object.entries(value).map(([k,v])=>k+'：'+v).join('、') || '無';
+      return String(value);
+    }
+    function historyChanges(h) { return Object.entries(h.changes).map(([field,change])=>(fieldNames[field] || '員工設定')+'：'+changeValue(field,change.before)+' → '+changeValue(field,change.after)); }
+    async function moveTab(event, step) {
+      const tabs = ['職別與技能','基本資料','門市與薪資'];
+      tab.value = step === 'first' ? tabs[0] : step === 'last' ? tabs.at(-1) : tabs[(tabs.indexOf(tab.value) + step + tabs.length) % tabs.length];
+      await nextTick();
+      event.target.parentNode.querySelector('[aria-selected=true]')?.focus();
+    }
+    let documentTrigger;
+    async function openDocument(doc, event) {
+      documentTrigger = event.currentTarget;
+      documentView.value = doc;
+      await nextTick();
+      document.querySelector('.staff-document-dialog')?.showModal();
+    }
+    function closeDocument() { documentView.value = null; documentTrigger?.focus(); }
+    const unload = e => { if(dirty.value) {e.preventDefault(); e.returnValue='';} };
+    addEventListener('beforeunload', unload);
+    watch(dirty, value => props.dirtyChange?.(!!value), {flush:'sync'});
+    watch(() => props.workspace.workers.map(p=>p.code || p.name).join('|'), () => load());
+    load();
+    return {items,options,draft,historyItems,query,filter,tab,loading,detailLoading,saving,message,failure,mobileDetail,storeName,documentView,dirty,duplicates,filtered,count,skills,stores,status,date,documentDate,documentLabel,initial,load,pick,back,add,bump,toggleStore,addStore,save,historyLabel,historyChanges,moveTab,openDocument,closeDocument};
+  }
+};
+
 const workspaceApp = {
+  components: {StaffPage: staffPage},
   template: document.querySelector("#app").innerHTML,
   // 建立工作台狀態、衍生資料與操作。
   async setup() {
+    const staffRecords = ref([]), staffDirty = ref(false);
+    let hydrating = false;
     const manager = identity.role === "manager",
       workspace = ref(emptyWorkspace()),
       result = ref(null),
@@ -187,13 +350,15 @@ const workspaceApp = {
     }
     const drawer = ref(null),
       menuButton = ref(null);
+    let menuTrigger;
     // 關閉抽屜並還原焦點。
     function closeMenu() {
       menu.value = false;
-      menuButton.value?.focus();
+      (menuTrigger || menuButton.value)?.focus();
     }
     // 開啟抽屜並移入導覽焦點。
-    async function openMenu() {
+    async function openMenu(event) {
+      menuTrigger = event?.currentTarget || menuButton.value;
       menu.value = true;
       await nextTick();
       drawer.value?.querySelector("a")?.focus();
@@ -202,7 +367,7 @@ const workspaceApp = {
       if (!menu.value) return;
       if (event.key === "Escape") closeMenu();
       if (event.key === "Tab") {
-        const nodes = [...drawer.value.querySelectorAll("a,button")];
+        const nodes = [...drawer.value.querySelectorAll("a[href],button:not(:disabled)")];
         const first = nodes[0],
           last = nodes.at(-1);
         if (event.shiftKey && document.activeElement === first) {
@@ -241,9 +406,19 @@ const workspaceApp = {
       return loaded.value ? storedStatus.value : "";
     });
     const saver = createAutosave(
-      (value) => {
+      async (value) => {
         if (!online.value) throw Error("目前離線");
-        return api("/api/workspace", { workspace: value }, "PUT");
+        const saved = await api("/api/workspace?identity=code", { workspace: value }, "PUT");
+        // 載入示範或匯入舊資料後，立即取得伺服器配發的編號。
+        hydrating = true;
+        try {
+          for (const worker of workspace.value.workers) {
+            if (worker.code) continue;
+            const matches = saved.workspace?.workers.filter(p => p.name === worker.name) || [];
+            if (matches.length === 1) worker.code = matches[0].code;
+          }
+        } finally { hydrating = false; }
+        return saved;
       },
       (value) => {
         storedStatus.value = value;
@@ -277,7 +452,7 @@ const workspaceApp = {
       if (loading.value) return;
       loading.value = true;
       try {
-        const saved = await api("/api/workspace");
+        const saved = await api("/api/workspace?identity=code");
         if (saved.workspace) workspace.value = saved.workspace;
         result.value = saved.result;
         if (manager && saved.workspace === null) {
@@ -305,6 +480,7 @@ const workspaceApp = {
     watch(
       workspace,
       () => {
+        if (hydrating) return;
         // 請假與工作資料無關，保留；已刪除員工的請假一併移除。
         leaves.value = leaves.value.filter((l) =>
           workspace.value.workers.some(
@@ -314,7 +490,7 @@ const workspaceApp = {
         manual.value = [];
         selected.value = null;
         result.value = null;
-        if (manager && loaded.value) saver.mark(workspace.value);
+        if (manager && loaded.value && !loading.value) saver.mark(workspace.value);
         notice.value = "";
       },
       { deep: true, flush: "sync" },
@@ -328,7 +504,10 @@ const workspaceApp = {
     });
     const payload = computed(() => {
       try {
-        return toPayload(workspace.value);
+        const value = toPayload(workspace.value);
+        for (const worker of value.workers)
+          if (staffRecords.value.find(p=>p.code === worker.id)?.active === false) worker.available = [];
+        return value;
       } catch {
         return {
           shifts: [],
@@ -362,7 +541,7 @@ const workspaceApp = {
     );
     const assignments = computed(() => leaveResult.value.assignments);
     const identities = computed(() =>
-      workerIdentities(workspace.value.workers),
+      workerIdentities(workspace.value.workers.map(w=>({...w, role:staffRecords.value.find(p=>p.code===w.code)?.role}))),
     );
     const cover = computed(() => coverage(payload.value, assignments.value));
     const shortages = computed(() =>
@@ -590,7 +769,7 @@ const workspaceApp = {
           throw Error("工作資料尚未儲存，請先重試儲存。");
         storedStatus.value = "儲存中…";
         const saved = await api(
-          "/api/workspace",
+          "/api/workspace?identity=code",
           { workspace: workspace.value, generate: true },
           "PUT",
         );
@@ -616,7 +795,7 @@ const workspaceApp = {
     async function logout() {
       try {
         if (
-          (saver.dirty() || manual.value.length || leaves.value.length) &&
+          (staffDirty.value || saver.dirty() || manual.value.length || leaves.value.length) &&
           !confirm("還有未儲存的修改，確定登出嗎？")
         )
           return;
@@ -626,47 +805,7 @@ const workspaceApp = {
         error.value = e.message;
       }
     }
-    const workerForm = ref(null),
-      typeForm = ref(null),
-      workerEditIndex = ref(-1),
-      typeEditIndex = ref(-1);
-    // 準備新增或編輯員工表單。
-    function editWorker(index = -1) {
-      workerEditIndex.value = index;
-      workerForm.value =
-        index < 0
-          ? {
-              name: "",
-              max: 5,
-              types: workspace.value.types.map((t) => t.name),
-              days: [0, 1, 2, 3, 4, 5, 6],
-            }
-          : JSON.parse(JSON.stringify(workspace.value.workers[index]));
-      revealForm("worker-form");
-    }
-    // 驗證並儲存員工資料。
-    function submitWorker() {
-      const p = workerForm.value;
-      if (
-        !p.name.trim() ||
-        p.name.trim().length > 80 ||
-        workspace.value.workers.some(
-          (w, i) =>
-            i !== workerEditIndex.value && w.name.trim() === p.name.trim(),
-        ) ||
-        !Number.isInteger(p.max) ||
-        p.max < 0 ||
-        p.max > 100
-      ) {
-        error.value = "姓名須唯一且為 1～80 字，班數上限須為 0～100 整數。";
-        return;
-      }
-      p.name = p.name.trim();
-      if (workerEditIndex.value < 0) workspace.value.workers.push(p);
-      else workspace.value.workers[workerEditIndex.value] = p;
-      workerForm.value = null;
-      error.value = "";
-    }
+    const typeForm = ref(null), typeEditIndex = ref(-1);
     // 準備新增或編輯班別表單。
     function editType(index = -1) {
       typeEditIndex.value = index;
@@ -731,6 +870,7 @@ const workspaceApp = {
     }
     await loadWorkspace();
     return {
+      staffRecords, staffDirty,
       leaves,
       leaveForm,
       view,
@@ -811,10 +951,7 @@ const workspaceApp = {
       importLegacy,
       logout,
       toggleTheme,
-      workerForm,
       typeForm,
-      editWorker,
-      submitWorker,
       editType,
       submitType,
       removeType,

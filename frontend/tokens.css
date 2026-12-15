@@ -119,3 +119,24 @@
   --ac-logo-m3: #5A6087;
   --ac-overlay: #00000099;
 }
+
+:root { --ac-staff-avatar: #E6E9FA; }
+:root[data-theme="dark"] { --ac-staff-avatar: #2A2D45; }
+
+:root { --ac-staff-selected: #EDF0FD; --ac-staff-field: #FFFFFF; }
+:root[data-theme="dark"] { --ac-staff-selected: #20232B; --ac-staff-field: #16181D; }
+
+/* 員工頁補充間距尺度，與既有尺度共用。 */
+:root {
+  --ac-space-3: 3px;
+  --ac-space-6: 6px;
+  --ac-space-10: 10px;
+  --ac-space-14: 14px;
+  --ac-space-18: 18px;
+  --ac-space-20: 20px;
+  --ac-space-22: 22px;
+  --ac-space-28: 28px;
+  --ac-space-60: 60px;
+  --ac-space-82: 82px;
+  --ac-space-100: 100px;
+}
