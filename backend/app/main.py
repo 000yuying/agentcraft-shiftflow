@@ -111,6 +111,10 @@ def latest_schedule(identity: Literal['name', 'code'] = 'name'):
 def design_tokens():
     return FileResponse(FRONTEND / "tokens.css", media_type="text/css")
 
+@app.get("/fonts/inter-latin-wght-normal.woff2", include_in_schema=False)
+def inter_font():
+    return FileResponse(FRONTEND / "fonts/inter-latin-wght-normal.woff2", media_type="font/woff2")
+
 @app.get("/app.css", include_in_schema=False)
 def application_styles():
     return FileResponse(FRONTEND / "app.css", media_type="text/css")

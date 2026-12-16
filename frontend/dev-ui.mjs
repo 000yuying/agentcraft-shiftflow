@@ -2,8 +2,9 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 const assets = new Map(['ui-kit.html','ui-kit.js','ui.js','ui.css','tokens.css','theme.js'].map(name=>['/'+name,name]));
+assets.set('/fonts/inter-latin-wght-normal.woff2','fonts/inter-latin-wght-normal.woff2');
 assets.set('/vue.js','node_modules/vue/dist/vue.esm-browser.prod.js');
-const types = {html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css'};
+const types = {woff2:'font/woff2',html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css'};
 createServer(async(req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
   const file = assets.get(path==='/'?'/ui-kit.html':path);

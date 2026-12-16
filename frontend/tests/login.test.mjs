@@ -52,7 +52,7 @@ test('登入失敗保留帳號、清空密碼、聚焦密碼並區分中文錯�
 
 test('無 JavaScript 時仍使用 POST，錯誤框含圖示及 danger 背景邊框', () => {
   assert.match(html, /<form method="post" action="\/api\/auth\/login">/);
-  assert.match(html, /role="alert" hidden><span aria-hidden="true">⚠/);
+  assert.match(html, /role="alert" hidden><svg/);
   const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
   assert.match(css, /background: var\(--ac-danger-bg\)/);
   assert.match(css, /border: var\(--ac-line\) solid var\(--ac-danger\)/);

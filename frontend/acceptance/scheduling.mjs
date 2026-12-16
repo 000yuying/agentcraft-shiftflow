@@ -49,7 +49,7 @@ async function login(page, viewer = false) {
 async function stored(page) {
   await page.waitForFunction(() =>
     [...document.querySelectorAll("[role=status]")].some(
-      (n) => n.textContent.trim() === "✓ 已儲存",
+      (n) => n.textContent.trim() === "已儲存",
     ),
   );
 }
