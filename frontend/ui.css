@@ -83,7 +83,7 @@ button,input { font:inherit; }
 .ui-mobile-nav .ui-button[aria-current="page"]:not(:disabled) { color:var(--ac-brand-text); }
 .ui-tabs button:disabled,.ui-sidebar nav .ui-button:disabled,.ui-mobile-nav .ui-button:disabled { color:var(--ac-muted); background:var(--ac-track); border-bottom-color:var(--ac-transparent); box-shadow:none; }
 .ui-segmented button[aria-pressed="true"]:disabled::before { background:var(--ac-track); box-shadow:none; }
-.ui-state-icon { display:inline-grid; place-items:center; width:80px; height:80px; border-radius:var(--ac-radius-22); font-size:var(--ac-f32); font-weight:var(--ac-weight-bold); background:var(--ac-staff-selected); color:var(--ac-brand-text); }
+.ui-state-icon { display:inline-grid; place-items:center; width:80px; height:80px; border-radius:50%; font-size:var(--ac-f32); font-weight:var(--ac-weight-bold); background:var(--ac-staff-selected); color:var(--ac-brand-text); }
 .ui-state-offline .ui-state-icon,.ui-state-timeout .ui-state-icon,.ui-state-403 .ui-state-icon,.ui-state-maintenance .ui-state-icon { background:var(--ac-amber-bg); color:var(--ac-warning); }
 .ui-state-500 .ui-state-icon { background:var(--ac-danger-bg); color:var(--ac-danger); }
 .ui-state-copy small { display:block; margin-block:var(--ac-s3); color:var(--ac-muted); font-size:var(--ac-f12); }
@@ -115,3 +115,13 @@ button,input { font:inherit; }
 
 /* 展示同頁多個導覽變體，各自保留正常排版空間；產品採用時預設固定於視窗底部。 */
 .ui-kit .ui-mobile-nav { position:static; }
+
+.ui-lucide { flex-shrink:0; vertical-align:middle; }
+.ui-state-icon .ui-lucide { width:var(--ac-f32); height:var(--ac-f32); }
+.ui-banner .ui-state-icon .ui-lucide { width:var(--ac-f20); height:var(--ac-f20); }
+.ui-badge { display:inline-flex; align-items:center; gap:var(--ac-s1); }
+.ui-badge .ui-lucide { width:var(--ac-f14); height:var(--ac-f14); }
+
+@keyframes ui-spin { to { transform:rotate(360deg); } }
+.ui-state-loading .ui-lucide,.ui-button[aria-busy="true"] .ui-lucide { animation:ui-spin 1s linear infinite; }
+@media (prefers-reduced-motion:reduce) { .ui-state-loading .ui-lucide,.ui-button[aria-busy="true"] .ui-lucide { animation:none; } }

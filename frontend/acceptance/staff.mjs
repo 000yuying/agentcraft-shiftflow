@@ -55,7 +55,7 @@ try{for(const width of [1440,1024,768,390])for(const theme of ['light','dark']){
  await page.getByRole('tab',{name:'基本資料',exact:true}).click();await page.screenshot({path:`${artifacts}/${width}-${theme}-basic.png`,fullPage:true});
  await page.getByRole('tab',{name:'門市與薪資',exact:true}).click();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width} store overflow`);
  await page.screenshot({path:`${artifacts}/${width}-${theme}-store.png`,fullPage:true});
- await page.locator(width<=1023?'.staff-mobile-save':'.staff-heading-actions .primary').click();await page.locator('.staff-page').getByText('✓ 已儲存',{exact:true}).waitFor();
+ await page.locator(width<=1023?'.staff-mobile-save':'.staff-heading-actions .primary').click();await page.locator('.staff-page').getByText('已儲存',{exact:true}).waitFor();
  await page.getByRole('tab',{name:'門市與薪資',exact:true}).focus();await page.keyboard.press('Home');
  assert.equal(await page.getByRole('tab',{name:'職別與技能',exact:true}).getAttribute('aria-selected'),'true');
  await page.keyboard.press('End');assert.equal(await page.getByRole('tab',{name:'門市與薪資',exact:true}).getAttribute('aria-selected'),'true');

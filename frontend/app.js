@@ -160,7 +160,7 @@ const staffPage = {
         if (!(await props.prepare())) throw Error('工作資料尚未儲存，請先重試儲存。');
         const saved = await api(value.code ? '/api/staff/'+value.code : '/api/staff', value, value.code ? 'PUT' : 'POST');
         draft.value = saved; original.value = JSON.stringify(saved);
-        message.value = '✓ 已儲存';
+        message.value = '已儲存';
         await load();
         historyItems.value = (await api('/api/staff/'+saved.code+'/history')).items;
         await props.refresh();

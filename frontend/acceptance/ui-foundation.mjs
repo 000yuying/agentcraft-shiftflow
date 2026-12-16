@@ -29,7 +29,7 @@ try {
       await page.locator('.ui-sidebar-toggle').first().click();
       assert.equal(await sidebar.isVisible(),true);
     }
-    assert.deepEqual(await sidebar.locator('nav button').allTextContents(),['▦週班表','♙員工','✓申請審核','◷假勤','▥工時報表','⌂多店總覽','⚙設定']);
+    assert.deepEqual(await sidebar.locator('nav button').allTextContents(),['週班表','員工','申請審核','假勤','工時報表','多店總覽','設定']);
     const tabs=page.locator('.ui-tabs').first();
     await tabs.locator('button').first().focus();
     await page.keyboard.press('End');

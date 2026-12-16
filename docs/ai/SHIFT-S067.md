@@ -230,3 +230,19 @@ Portal `workspace-management/state.json` 與產生的全域進度超出工作樹
 驗證：實際執行 `cd frontend && npm test`，66 項通過、0 失敗、0 略過（duration_ms 772.203542）。新增 SSR 回歸測試確認啟用／停用側欄七個按鈕皆包含 SVG、必要線條屬性與 path，導覽內無原本七種文字符號；另核對兩角色手機圖示、展示頁正常排版與元件貼底規則、提示列 20px。`node scripts/check-standard.mjs` 與 `node workspace-packages/engineering-standard/scripts/check.mjs` 通過；`git diff --check` 通過。規範檢查僅代表引用與格式一致。
 
 未改後端、未加套件、外部字型或圖片，未複製設計稿 HTML。本輪未執行瀏覽器畫面驗證或後端測試，不宣稱已完成像素對照或人工驗收。Portal 全域索引仍在工作樹可寫範圍之外，待派工者依本節同步；未更動其任務定義或人工審查狀態。
+
+## 圖示與字型修正
+
+2026-12-15，依本人最新共通規則修改；未切分支、commit 或 push，未新增套件、連外下載或修改後端／API。
+
+- 新增全域 `UiIcon`，從 Lucide 1.92.0 官方 SVG 提取節點與屬性，使用 Vue 動態節點綁定，無 v-html。統一 stroke-width 1.8、round linecap／linejoin、currentColor、aria-hidden；側欄七項採 calendar、users、arrow-right-left、leaf、chart-column、store、settings。
+- 門市切換、箭頭、管理者／店員手機導覽、狀態頁／提示列、載入按鈕、搜尋及展示標籤均改用 Lucide。既有工作台、登入警告與 404 頁同時移除自繪 SVG／符號，使用官方 SVG 節點；品牌 Logo 保留。既有產品頁未接入尚無正式資產路由的 ui.js，直接內嵌相同官方節點，以免新增無法載入的模組依賴。
+- 設計來源為「設計畫板 AgentCraft 七個產品設計提案」。實際比對發現畫板部分 path 與提供的 Lucide 原檔並非逐字一致，本輪依圖形用途選用官方圖示，未搬運設計稿 HTML。手機管理者採 calendar／check／chart-column／menu，店員採 calendar／arrow-right-left／clock／user-circle。
+- 自帶 Inter Variable 5.3.2 Latin WOFF2 與 OFL 全文至 frontend/fonts，tokens.css 宣告 font-display swap、100 900 及 Fontsource Latin unicode-range；中文沿用系統字。ShiftFlow 未使用 JetBrains Mono／Fraunces，未複製未使用字型；第三方名稱、版本、授權及來源見 docs/third-party-licenses.md。Lucide 授權全文見 frontend/icons/LICENSE。
+- 開發展示伺服器已明列字型路徑與 font/woff2。**正式 FastAPI 目前沒有 fonts 資產路由**；遵守本輪不改後端限制，因此正式頁面仍可能退回系統字型，需後續資產路由工單接續。不可據此宣稱正式環境 Inter 載入完成。
+
+驗證：實際執行 `cd frontend && npm test`，73 tests／73 pass／0 fail／0 skipped，duration_ms 914.107292。新增資產測試已匯入 tests/index.js，驗證產品與展示不含原符號圖示、非品牌 SVG 線條屬性、所有共用 Lucide 節點可 SSR、WOFF2 檔頭與 CSS 路徑、字重／swap／unicode-range、授權與開發路由。既有搜尋／導覽／操作模型及整頁 HTML 解析測試一併通過。替換加號後兩個舊畫面測試曾因要求文字符號而失敗，更新為檢查補人／請假文字後重跑通過。
+
+`node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs` 均通過（規範引用 0.3.0／內容格式一致）；`node --check frontend/ui.js`、`node --check frontend/dev-ui.mjs` 與 `git diff --check` 通過。不代表完整架構驗證。未執行後端、瀏覽器版面、字型實際網路載入或部署驗收。
+
+Portal 全域進度仍在本工作樹可寫範圍之外，本輪未同步；派工者可依本節同步既有 SHIFT-S067 驗證索引，勿改變任務定義或人工驗收狀態。交接摘要：Lucide／Inter 離線資產、授權及測試已加入，前端 73／73 通過；正式字型路由、瀏覽器與人工驗收待補；未提交或發布。

@@ -122,7 +122,7 @@ test('初驗手機標題、停用導覽及單列篩選保留語意與觸控尺�
  assert.match(css,/\.sidebar\{align-self:start;justify-content:flex-start/);
  assert.match(css,/\.sidebar>\.identity\{margin-top:auto\}/);
  const acceptance=await readFile(new URL('../acceptance/staff.mjs',import.meta.url),'utf8');
- assert.match(acceptance,/locator\('\.staff-page'\)\.getByText\('✓ 已儲存'/);
+ assert.match(acceptance,/locator\('\.staff-page'\)\.getByText\('已儲存'/);
 });
 
 test('第二輪移除示範頁尾及額外歷史入口，技能與基本資料保留完整語意',async()=>{
