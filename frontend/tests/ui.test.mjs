@@ -7,7 +7,7 @@ import {renderToString} from 'vue/server-renderer';
 import {components,registerUi,moveSelection,stateContent,UiDialog} from '../ui.js';
 const render = (template,data={})=>renderToString(registerUi(createSSRApp({template,data:()=>data})));
 test('按鈕載入與停用防重複操作；圖示有名稱',async()=>{
-  const html=await render('<ui-button loading variant="primary">儲存</ui-button><ui-button variant="icon" label="選單">≡</ui-button>');
+  const html=await render('<ui-button loading variant="primary">儲存</ui-button><ui-button variant="icon" label="選單"><ui-icon name="menu" /></ui-button>');
   assert.match(html,/disabled aria-busy="true"/);assert.match(html,/aria-label="選單"/);
   for(const variant of ['primary','secondary','icon'])assert.match(await render(`<ui-button variant="${variant}" disabled>操作</ui-button>`),/disabled/);
 });
@@ -98,7 +98,7 @@ test('展示頁經實際 HTML 解析後完整渲染；自閉合退化會遺失�
 test('導覽七項、雙按鈕與錯誤代碼契約',async()=>{
   const html=await render('<ui-sidebar model-value="員工"></ui-sidebar><ui-dialog title="逾時" primary-label="重新登入" secondary-label="登出"></ui-dialog>');
   assert.doesNotMatch(html,/排班規則/);
-  assert.equal((html.match(/class="ui-nav-icon"/g)||[]).length,7);
+  assert.equal((html.match(/class="ui-lucide ui-nav-icon"/g)||[]).length,7);
   assert.match(html,/E-001 · 店長／信義店/);
   assert.match(html,/登出/);assert.match(html,/重新登入/);
   for(const kind of Object.keys(stateContent)){
@@ -119,7 +119,7 @@ test('側欄七項皆為繼承文字色的 SVG 線條圖示，沒有文字符號
     assert.equal(icons.length,7);
     assert.equal((nav.match(/<button/g)||[]).length,7);
     for(const [,attributes,content] of icons){
-      for(const attribute of ['width="20"','height="20"','viewBox="0 0 24 24"','stroke-width="1.5"','stroke="currentColor"','fill="none"','aria-hidden="true"'])assert.ok(attributes.includes(attribute),attribute);
+      for(const attribute of ['width="20"','height="20"','viewBox="0 0 24 24"','stroke-width="1.8"','stroke="currentColor"','fill="none"','aria-hidden="true"'])assert.ok(attributes.includes(attribute),attribute);
       assert.match(content,/<path d="[^"]+"/);
       assert.doesNotMatch(content,/<text/);
     }
@@ -128,9 +128,11 @@ test('側欄七項皆為繼承文字色的 SVG 線條圖示，沒有文字符號
   }
 });
 test('手機導覽依角色提供指定圖示；展示排版與提示列大小',async()=>{
-  for(const [audience,expected] of [['manager',['▦','✓','▤','≡']],['staff',['▦','⇄','◷','◉']]]){
+  for(const [audience,expected] of [['manager',['calendar','check','chart-column','menu']],['staff',['calendar','arrow-right-left','clock','user-circle']]]){
     const html=await render(`<ui-mobile-nav audience="${audience}"></ui-mobile-nav>`);
-    assert.deepEqual([...html.matchAll(/class="ui-nav-icon" aria-hidden="true">([^<]+)</g)].map(match=>match[1]),expected);
+    assert.equal((html.match(/<svg /g)||[]).length,4);
+    const {iconNodes}=await import('../ui.js');
+    for(const name of expected) for(const node of iconNodes[name]) for(const value of Object.values(node.attrs)) assert.ok(html.includes(value));
   }
   const css=await readFile(new URL('../ui.css',import.meta.url),'utf8');
   assert.match(css,/\.ui-mobile-nav \{ position:fixed;/);

@@ -325,8 +325,8 @@ test("真實 Vue 樣板呈現缺額、抽屜與暫排，操作不發出儲存請
   s.view.value = "slots";
   html = await render();
   assert.match(html, /各時段排班人員/);
-  assert.match(html, /＋ 補人/);
-  assert.match(html, /＋ 請假/);
+  assert.match(html, /補人/);
+  assert.match(html, /請假/);
   s.leaveForm.value = {
     worker_id: s.workspace.value.workers[0].name,
     date: s.days.value[0],

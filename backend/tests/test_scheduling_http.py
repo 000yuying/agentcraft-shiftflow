@@ -20,7 +20,8 @@ def test_ui_and_local_vue_available():
 
 def test_new_frontend_assets_available():
     for path, media_type in [('/tokens.css', 'text/css'), ('/app.css', 'text/css'),
-                             ('/schedule-model.js', 'text/javascript'), ('/theme.js', 'text/javascript')]:
+                             ('/schedule-model.js', 'text/javascript'), ('/theme.js', 'text/javascript'),
+                             ('/fonts/inter-latin-wght-normal.woff2', 'font/woff2')]:
         response = client.get(path)
         assert response.status_code == 200
         assert response.headers['content-type'].startswith(media_type)

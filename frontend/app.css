@@ -1065,3 +1065,11 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
 
 .sidebar nav a,.sidebar .staff-unavailable{line-height:1.5}
 .sidebar nav svg,.sidebar .staff-unavailable>span{width:18px;height:18px;flex-shrink:0;font-size:18px;line-height:18px;text-align:center}
+
+.ui-lucide { flex-shrink:0; vertical-align:middle; }
+.staff-search-wrap { position:relative; display:inline-flex; align-items:center; }
+.staff-search-wrap > svg { position:absolute; left:var(--ac-s3); pointer-events:none; }
+.staff-search-wrap > svg { width:var(--ac-f18); height:var(--ac-f18); }
+.staff-search-wrap .staff-search { padding-left:calc(var(--ac-s3) + var(--ac-f18) + var(--ac-s2)); }
+.staff-check{display:inline-flex;align-items:center;justify-content:center;width:var(--ac-f20);height:var(--ac-f20);flex-shrink:0;border:var(--ac-line) solid var(--ac-border);border-radius:var(--ac-r1);color:var(--ac-on-primary)}
+.staff-store[aria-pressed=true] .staff-check{background:var(--ac-primary);border-color:var(--ac-primary)}
