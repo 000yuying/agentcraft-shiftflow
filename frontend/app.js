@@ -218,22 +218,21 @@ const staffPage = {
   }
 };
 
-// 目標週由外部明確提供；不自行推算下週或限制星期一。
+// 目標週由後端開放週查詢提供；不自行推算下週或限制星期一。
 const availabilityPage = {
-  props: {week: {type: String, default: ''}, dirtyChange: Function},
+  props: {dirtyChange: Function},
   template: `
     <section class="availability-page" aria-labelledby="availability-title">
       <h1 id="availability-title">報班：可上班時段</h1>
-      <p v-if="!week" class="muted" role="status">尚未指定報班週，請等待店長提供目標週。</p>
-      <template v-else>
-        <p class="muted">{{week}} – {{days.at(-1)?.date}}</p>
+      <p v-if="!loading&&!failure&&!week" class="muted" role="status">目前沒有開放報班的週，請等待店長開放。</p>
+      <template v-if="loading||failure||week">
+        <p v-if="week" class="muted">{{week.slice(5).replace('-', '/')}} – {{days.at(-1)?.date.slice(5).replace('-', '/')}}<template v-if="record?.deadline"> · {{deadlineLabel}}</template></p>
         <p v-if="loading" role="status">正在載入報班…</p>
         <div v-if="failure" role="alert"><p>{{failure}}</p><button @click="load" :disabled="loading||saving||dirty">重新載入</button><p v-if="dirty" class="muted">已保留勾選，可再次送出。</p></div>
         <template v-if="record">
-          <p class="availability-deadline">{{deadlineLabel}}</p>
           <p v-if="!record.deadline" role="status">尚未設定截止時間，本週尚未開放報班。</p>
           <p v-else-if="!editable" role="status">本週報班已截止或關閉，無法修改。</p>
-          <p class="muted">點一下切換：<span v-for="period in periods" :key="period.id" class="availability-legend" :class="period.id">{{period.label}}</span></p>
+          <p class="muted">點一下切換：<span v-for="period in periods" :key="period.id" class="availability-legend" :class="period.id">{{period.label}}</span> 空白＝不可</p>
           <div class="availability-days">
             <div v-for="day in days" :key="day.date" class="availability-day">
               <span><b>週{{day.weekday}}</b><small>{{day.date.slice(5).replace('-', '/')}}</small></span>
@@ -248,6 +247,7 @@ const availabilityPage = {
       </template>
     </section>`,
   setup(props) {
+    const week = ref('');
     const record = ref(null), slots = ref([]), loading = ref(false), saving = ref(false);
     const failure = ref(''), message = ref(''), now = ref(Date.now());
     const periods = [{id:'early',label:'早'},{id:'mid',label:'中'},{id:'late',label:'晚'}];
@@ -255,26 +255,36 @@ const availabilityPage = {
     const dirty = computed(() => !!record.value && canonical(slots.value)!==canonical(record.value.slots));
     watch(dirty, value=>props.dirtyChange?.(value), {flush:'sync'});
     const days = computed(() => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(props.week)) return [];
-      const start = new Date(props.week+'T00:00:00Z');
-      if (!Number.isFinite(+start) || start.toISOString().slice(0,10)!==props.week) return [];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(week.value)) return [];
+      const start = new Date(week.value+'T00:00:00Z');
+      if (!Number.isFinite(+start) || start.toISOString().slice(0,10)!==week.value) return [];
       return Array.from({length:7}, (_,i) => {const d=new Date(+start+i*86400000);return {date:d.toISOString().slice(0,10),weekday:'日一二三四五六'[d.getUTCDay()]};});
     });
     const editable = computed(() => !!record.value?.open && !!record.value.deadline && now.value < Date.parse(record.value.deadline));
     // 保留伺服器提供的時差，避免以裝置時區誤標截止時間。
-    const deadlineLabel = computed(() => record.value?.deadline ? '截止時間：'+record.value.deadline.replace('T',' ') : '截止時間尚未設定');
+    const deadlineLabel = computed(() => {
+      const parts = record.value?.deadline?.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+      if (!parts) return '截止時間尚未設定';
+      const weekday = '日一二三四五六'[new Date(parts[1]+'T00:00:00Z').getUTCDay()];
+      return '週'+weekday+' '+parts[2]+' 前送出';
+    });
     let generation = 0;
     async function load() {
       if (saving.value || dirty.value) return;
-      const request = ++generation, week = props.week;
+      const request = ++generation;
       record.value=null; slots.value=[]; failure.value=''; message.value='';
-      if (!week) {loading.value=false; return;}
-      if(days.value.length!==7) {failure.value='目標週日期格式不正確。'; loading.value=false; return;}
+      week.value='';
       loading.value=true;
       try {
-        const value = await api('/api/availability/'+week+'/me');
+        const window = await api('/api/availability/windows/current');
         if(request!==generation) return;
-        if(value.week_start!==week) throw Error('伺服器回傳的報班週不符，請重新載入。');
+        if(window.week_start===null && window.open===false && window.deadline===null) return;
+        week.value=window.week_start;
+        if(days.value.length!==7) throw Error('目標週日期格式不正確。');
+        const target=week.value;
+        const value = await api('/api/availability/'+target+'/me');
+        if(request!==generation) return;
+        if(value.week_start!==target) throw Error('伺服器回傳的報班週不符，請重新載入。');
         record.value=value; slots.value=value.slots.map(s=>({...s})); now.value=Date.now();
       } catch(e) {if(request===generation) failure.value=e.message;}
       finally {if(request===generation) loading.value=false;}
@@ -290,16 +300,16 @@ const availabilityPage = {
       if(!editable.value||saving.value||loading.value) return;
       if(!slots.value.length&&!confirm('確定送出整週無法上班？這會取代原有報班。')) return;
       saving.value=true; failure.value=''; message.value='';
-      const request=generation, week=props.week;
+      const request=generation, target=week.value;
       try {
-        const value=await api('/api/availability/'+week+'/me',{slots:slots.value.map(s=>({...s}))},'PUT');
+        const value=await api('/api/availability/'+target+'/me',{slots:slots.value.map(s=>({...s}))},'PUT');
         if(request!==generation) return;
         record.value=value; slots.value=value.slots.map(s=>({...s})); message.value='報班已送出，截止前可再次修改。';
       } catch(e) {if(request===generation) failure.value=e.message;}
       finally {saving.value=false; now.value=Date.now();if(request!==generation) load();}
     }
-    watch(()=>props.week,()=>{++generation;record.value=null;slots.value=[];load();},{immediate:true});
-    return {record,slots,loading,saving,failure,message,now,periods,days,dirty,editable,deadlineLabel,load,has,toggle,save};
+    load();
+    return {week,record,slots,loading,saving,failure,message,now,periods,days,dirty,editable,deadlineLabel,load,has,toggle,save};
   },
   mounted() {
     this.clock = setInterval(()=>{this.now=Date.now();},1000);

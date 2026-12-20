@@ -1083,7 +1083,7 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
 .availability-day > span { min-width: var(--ac-touch); display: flex; flex-direction: column; }
 .availability-day small { color: var(--ac-muted); font-size: var(--ac-f12); }
 .availability-day button { flex: 1; min-width: var(--ac-touch); min-height: var(--ac-touch); padding: var(--ac-s1); border-radius: var(--ac-radius-9); border: var(--ac-line) solid var(--ac-border-strong); background: var(--ac-surface); color: var(--ac-muted); font-weight: var(--ac-weight-bold); }
-.availability-day button[aria-pressed=true].early,.availability-legend.early { background: var(--ac-early-bg); color: var(--ac-early); }
+.availability-day button[aria-pressed=true].early,.availability-legend.early { background: var(--ac-amber-bg); color: var(--ac-amber); }
 .availability-day button[aria-pressed=true].mid,.availability-legend.mid { background: var(--ac-mid-bg); color: var(--ac-mid); }
 .availability-day button[aria-pressed=true].late,.availability-legend.late { background: var(--ac-late-bg); color: var(--ac-late); }
 .availability-day button[aria-pressed=true] { border-color: currentColor; }

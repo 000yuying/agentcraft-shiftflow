@@ -1,5 +1,28 @@
 # SHIFT-S019：員工報班（可上班時段）前端
 
+## 2026-12-21 接續：依本人定案串接 SHIFT-S072
+
+目前狀態：待 Code Review；原目標週來源受阻已解除，以下較早紀錄保留為歷史，不再代表目前入口。本人指定：員工目標週由後端供應、店長截止設定畫面另補設計、本次只顯示已勾時段數，不計算希望工時。
+
+先完成 S072 並通過後端及契約 31 項測試後，再接續本前端。`availabilityPage` 移除外部 week prop，啟動與重試先 `GET /api/availability/windows/current`，取得 week_start 後才 `GET /api/availability/{week_start}/me`；整週保存仍用原 PUT。後端是目標週權威，保留任意星期起點，不從日期推算星期一。無開放週時不呼叫本人 API、不顯示表格／送出鈕，顯示「目前沒有開放報班的週，請等待店長開放」。查詢失敗顯示錯誤與重試，不能當成無開放週。
+
+沿用截止顯示、截止與送出鎖定、時段數、空清單確認及草稿失敗保留，不增加店長設定 UI 或工時計算。重新查詢可取得新的目標週；舊的開放週／本人回應均以 generation 防止覆蓋。已有草稿或正在保存時不重新選週，以免遺失輸入。載入後截止不自動切到另一週，避免草稿誤送；期限仍由後端在保存時強制驗證。
+
+本次 S019 檔案：`frontend/app.js`、`frontend/tests/availability.test.mjs`、`docs/ai/SHIFT-S019.md`。`docs/progress.md` 為兩任務共用交接，拆 commit 時可最後收錄或分段暫存。後端與 OpenAPI 均列 S072。
+
+驗證：
+
+- `npm --prefix frontend test`：81 passed、0 failed。報班測試由 7 項更新為 8 項，包含真實 Vue setup／SSR、查詢順序、無開放週不查本人、星期三起點七日、目標週查詢失敗與重試取得新週、並行過期回應、非法日期不查本人；保留勾選／空清單／保存失敗／截止／防重送與對比檢查。既有工作台 SSR 測試仍輸出元件解析警告，未改其判定。
+- 最後調整測試 stub 僅回傳開放週的三個欄位後，`node --test frontend/tests/availability.test.mjs`：8 passed、0 failed。
+- `node scripts/check-standard.mjs`、`node workspace-packages/engineering-standard/scripts/check.mjs`：通過；`node --check frontend/app.js`、`git diff --check`：通過。規範一致性不等於全部架構／靜態分析。
+- 指定 Python 環境完整後端回歸：144 passed、2 failed，皆為 `tests/test_initialization.py` 缺少 `DATABASE_URL`；未刪減測試或改門檻，實際 PostgreSQL 驗證未執行。
+- `node --input-type=module -e "await import('playwright')"`：ERR_MODULE_NOT_FOUND。沒有網路、未安裝依賴，未執行實際瀏覽器、電腦／手機深淺色畫面、真實前後端登入整合、遠端 CI 或人工驗收。
+
+未 commit／push、合併或部署，未修改指定 S037 venv 套件。Portal 超出可寫範圍，待派工者匯入最後回報的 S072／S019 工單留言並更新全域 state.json；建議兩任務均為待 Code Review，附本輪證據與未驗項目。
+
+## 以下為首次實作紀錄（歷史）
+
+
 日期：2026-12-21。分支：`feat/SHIFT-S019-availability-frontend`；基準 HEAD：`8f95d77`。狀態：部分實作，目標週入口受阻；未完成產品流程、畫面或人工驗收。開工 Git 狀態乾淨，未切換分支、commit、push、合併或部署。
 
 ## 依據與範圍
@@ -46,3 +69,16 @@
 先確認目標週供應方式，再接上目前保留的 `week` prop，才可驗證完整產品流程；另確認截止設定 UI 與工時顯示取捨。需在有既有 Playwright／Chromium 的環境，使用真實可登入且明確連結員工的帳號與逐週窗口，驗證 1440／390px 深淺色、鍵盤、44px 實測、無橫向溢出及正常／失敗旅程，交本人驗收。
 
 Portal 全域進度超出本工作樹可寫範圍，未寫入；依派工說明由派工者匯入最後回報 ticket 並更新 state.json，建議狀態「受阻」，摘要「報班元件及 API 流程部分實作；80 前端測試通過，目標週來源待本人決定，尚未畫面／人工驗收」。不得標已完成或待部署。
+
+
+## 2026-12-21 設計比對修正
+
+依派工者實際瀏覽器比對結果，只修正唯讀 `ShiftFlowMobile2.dc.html` 第一支手機「報班：下週可上班時段」的三項落差。保留本工作樹未提交的 S072／S019 成果，未改後端、OpenAPI、依賴、其他版面或測試門檻，未 commit／push。
+
+- 早班選取與圖例改用既有 `--ac-amber`／`--ac-amber-bg`，與週班表示範早班同組；淺深色皆沿用 tokens.css，未新增寫死色值。原 `--ac-early` 為藍色選項，未更動其全域定義。
+- 週與期限合為同一段 `MM/DD – MM/DD · 週X HH:mm 前送出`；依截止字串本身的日期計算星期並保留其時分，不轉裝置時區、不顯示秒或微秒。既有截止／關閉鎖定文案保留。
+- 早、中、晚圖例後補「空白＝不可」。
+
+`frontend/tests/availability.test.mjs` 新增跨年週區間、T／空白日期分隔、微秒、+08:00／+00:00、午夜時差日期、截止鎖定與琥珀 token 對應驗證；保留對比至少 4.5 與 44px 門檻，對比檢查改核對實際採用的琥珀色。
+
+驗證：根目錄執行指定 `node --test frontend/tests/`：80 passed、3 failed；失敗皆為既有 local-config 測試以程序工作目錄解析 `./acceptance/local-config.mjs`，在根目錄找不到檔案。未修改該測試；於 frontend 目錄執行 `node --test tests/`：83 passed、0 failed（報班 10 項）。兩項工程規範、`node --check frontend/app.js` 與 `git diff --check` 通過。本輪未重新執行瀏覽器截圖或人工驗收；不宣稱畫面驗收通過。Portal 超出可寫範圍，沿用派工者同步流程，請以本段與專案進度補入全域索引，狀態維持待 Code Review。
