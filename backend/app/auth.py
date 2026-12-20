@@ -29,6 +29,8 @@ def database():
         CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL, result TEXT);
         CREATE TABLE IF NOT EXISTS staff (code TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS staff_history (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, fields TEXT NOT NULL, changes TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS availability_windows (week_start TEXT PRIMARY KEY, deadline TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS availabilities (week_start TEXT NOT NULL, code TEXT NOT NULL, slots TEXT NOT NULL, PRIMARY KEY(week_start,code));
         CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, result TEXT NOT NULL);
         ''')
         yield connection

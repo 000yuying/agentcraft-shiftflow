@@ -186,3 +186,7 @@ async def browser_not_found(request: Request, exc: StarletteHTTPException):
             and path != "/api" and not path.startswith("/api/")):
         return FileResponse(FRONTEND / "404.html", status_code=404, media_type="text/html")
     return await http_exception_handler(request, exc)
+
+
+from .availability_http import install as install_availability
+install_availability(app)
