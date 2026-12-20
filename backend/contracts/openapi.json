@@ -1322,6 +1322,416 @@
           }
         ]
       }
+    },
+    "/api/availability/{week_start}/window": {
+      "get": {
+        "summary": "取得目標週報班截止時間",
+        "description": "week_start 為明確目標週首日（YYYY-MM-DD），包含當日及其後六天，不限定星期、不依主機時區自動推算下週。deadline 必須含時區，現在時間等於截止即關閉；未設定不開放。early／mid／late 為早／中／晚獨立報班，不連接自訂班別或求解。本人僅依 account_username 明確連結；manager 亦不能替他人送出。空清單表示整週無法上班，submitted 區分尚未送出，相同內容（含順序不同）重送不新增；截止後連相同內容也拒絕。管理者可重新設定截止時間，既有報班保留。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityWindowResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、未明確連結員工、尚未開放或已截止",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "目標週或輸入格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "manager 設定目標週截止時間",
+        "description": "week_start 為明確目標週首日（YYYY-MM-DD），包含當日及其後六天，不限定星期、不依主機時區自動推算下週。deadline 必須含時區，現在時間等於截止即關閉；未設定不開放。early／mid／late 為早／中／晚獨立報班，不連接自訂班別或求解。本人僅依 account_username 明確連結；manager 亦不能替他人送出。空清單表示整週無法上班，submitted 區分尚未送出，相同內容（含順序不同）重送不新增；截止後連相同內容也拒絕。管理者可重新設定截止時間，既有報班保留。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityWindowResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、未明確連結員工、尚未開放或已截止",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "目標週或輸入格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityWindow"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/availability/{week_start}/me": {
+      "get": {
+        "summary": "查詢本人報班",
+        "description": "week_start 為明確目標週首日（YYYY-MM-DD），包含當日及其後六天，不限定星期、不依主機時區自動推算下週。deadline 必須含時區，現在時間等於截止即關閉；未設定不開放。early／mid／late 為早／中／晚獨立報班，不連接自訂班別或求解。本人僅依 account_username 明確連結；manager 亦不能替他人送出。空清單表示整週無法上班，submitted 區分尚未送出，相同內容（含順序不同）重送不新增；截止後連相同內容也拒絕。管理者可重新設定截止時間，既有報班保留。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOwnResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、未明確連結員工、尚未開放或已截止",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "目標週或輸入格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "截止前整週覆蓋本人報班",
+        "description": "week_start 為明確目標週首日（YYYY-MM-DD），包含當日及其後六天，不限定星期、不依主機時區自動推算下週。deadline 必須含時區，現在時間等於截止即關閉；未設定不開放。early／mid／late 為早／中／晚獨立報班，不連接自訂班別或求解。本人僅依 account_username 明確連結；manager 亦不能替他人送出。空清單表示整週無法上班，submitted 區分尚未送出，相同內容（含順序不同）重送不新增；截止後連相同內容也拒絕。管理者可重新設定截止時間，既有報班保留。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOwnResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、未明確連結員工、尚未開放或已截止",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "目標週或輸入格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/availability/{week_start}": {
+      "get": {
+        "summary": "manager 查詢單一工作區全體員工報班",
+        "description": "week_start 為明確目標週首日（YYYY-MM-DD），包含當日及其後六天，不限定星期、不依主機時區自動推算下週。deadline 必須含時區，現在時間等於截止即關閉；未設定不開放。early／mid／late 為早／中／晚獨立報班，不連接自訂班別或求解。本人僅依 account_username 明確連結；manager 亦不能替他人送出。空清單表示整週無法上班，submitted 區分尚未送出，相同內容（含順序不同）重送不新增；截止後連相同內容也拒絕。管理者可重新設定截止時間，既有報班保留。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityListResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、未明確連結員工、尚未開放或已截止",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "目標週或輸入格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2454,6 +2864,186 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "AvailabilityWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "deadline": {
+            "format": "date-time",
+            "title": "Deadline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deadline"
+        ],
+        "title": "AvailabilityWindow",
+        "type": "object"
+      },
+      "AvailabilityWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilitySlot"
+            },
+            "maxItems": 21,
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slots"
+        ],
+        "title": "AvailabilityWrite",
+        "type": "object"
+      },
+      "AvailabilitySlot": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "period": {
+            "enum": [
+              "early",
+              "mid",
+              "late"
+            ],
+            "title": "Period",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "period"
+        ],
+        "title": "AvailabilitySlot",
+        "type": "object"
+      },
+      "AvailabilityWindowResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "deadline",
+          "open"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "open": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AvailabilityEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "submitted",
+          "slots"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "slots": {
+            "type": "array",
+            "maxItems": 21,
+            "items": {
+              "$ref": "#/components/schemas/AvailabilitySlot"
+            }
+          }
+        }
+      },
+      "AvailabilityOwnResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "deadline",
+          "open",
+          "code",
+          "submitted",
+          "slots"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "slots": {
+            "type": "array",
+            "maxItems": 21,
+            "items": {
+              "$ref": "#/components/schemas/AvailabilitySlot"
+            }
+          }
+        }
+      },
+      "AvailabilityListResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "deadline",
+          "open",
+          "items"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityEntry"
             }
           }
         }

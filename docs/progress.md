@@ -2,6 +2,12 @@
 
 # 專案進度
 
+## SHIFT-S018 員工報班後端（2026-12-20）
+
+本人已確認逐週含時區截止設定、截止前整週覆蓋與空清單、單一工作區授權及報班不接求解，原受阻解除，狀態改為待 Code Review。新增截止設定／查詢、本人保存／查詢及 manager 全體查詢五個 API，沿用登入、CSRF、同來源、中文錯誤與 SQLite；OpenAPI 已同步，未新增套件或修改部署及既有測試。
+
+新增功能與契約測試 28 passed；完整後端 140 passed、3 failed：兩項未提供 DATABASE_URL，實際 PostgreSQL 驗證未執行；一項缺少 frontend/node_modules 的 Vue 靜態檔，資產驗證未完成。兩項工程規範及差異檢查通過。未 commit／push、合併、部署或人工驗收；Portal 共用目錄已有未提交內容且超出本任務獨立工作樹可寫範圍，全域同步留待派工者。歷史留言、本人確認、API、指令、失敗原因與交接見 [任務紀錄](ai/SHIFT-S018.md)。
+
 任務：SHIFT-S001；日期：2026-12-05。
 
 本階段建立獨立 Git 與私人遠端，分支使用 main、develop、feat/*、fix/*、hotfix/*。框架、產品功能、部署尚未驗收。
