@@ -42,6 +42,11 @@ def install(app):
         except (ValueError, OverflowError):
             return JSONResponse({'error': '報班週、截止時間或可上班時段格式不正確。'}, status_code=422)
 
+    @app.get('/api/availability/windows/current')
+    async def get_current_window(request: Request):
+        with database() as db:
+            return availability.current_window(db)
+
     @app.get('/api/availability/{week_start}/window')
     async def get_window(week_start: str, request: Request):
         return await execute(request, week_start, 'window')
