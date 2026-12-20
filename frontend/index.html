@@ -83,6 +83,7 @@
   <path d="m6 9 6 6 6-6" />
 </svg></button>
           <nav aria-label="主要導覽" @click="menu&&closeMenu()">
+            <a href="#availability" :aria-current="page==='availability'?'page':null">可上班時段</a>
             <a
               v-for="(label,key) in {schedule:pages.schedule,workers:pages.workers}"
               :href="'#'+key"
@@ -231,6 +232,7 @@
               <button @click="importLegacy">匯入舊資料</button>
               <button @click="legacy=null">略過</button>
             </section>
+            <availability-page v-show="page==='availability'" :dirty-change="value=>availabilityDirty=value"></availability-page>
             <fieldset :disabled="busy||!loaded" class="workspace">
               <template v-if="page==='schedule'">
                 <p class="mobile-coverage">本週覆蓋率 {{result&&cover.percent!==null?cover.percent+'%（'+cover.covered+'／'+cover.total+'）':'—'}}</p>
@@ -489,7 +491,7 @@
           </main>
 
         </div>
-        <nav v-if="page==='workers'" class="staff-bottom-nav" aria-label="手機底部導覽"><a href="#schedule"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <nav v-if="page==='workers'||page==='availability'" class="staff-bottom-nav" aria-label="手機底部導覽"><a href="#schedule"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M8 2v3" />
   <path d="M16 2v3" />
   <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -501,7 +503,7 @@
   <path d="M20 7H4" />
   <path d="m8 21-4-4 4-4" />
   <path d="M4 17h16" />
-</svg></template><span>{{manager?'審核':'申請'}}</span></button><button disabled aria-disabled="true" title="尚未開放"><template v-if="manager"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</svg></template><span>{{manager?'審核':'申請'}}</span></button><button :disabled="manager" :aria-disabled="manager" :aria-current="page==='availability'?'page':null" @click="!manager&&openAvailability()"><template v-if="manager"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M3 3v16a2 2 0 0 0 2 2h16" />
   <path d="M18 17V9" />
   <path d="M13 17V5" />
@@ -509,7 +511,7 @@
 </svg></template><template v-else><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="10" />
   <path d="M12 6v6l4 2" />
-</svg></template><span>{{manager?'報表':'可上班時段'}}</span></button><button @click="openMenu" aria-current="page"><template v-if="manager"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</svg></template><span>{{manager?'報表':'可上班時段'}}</span></button><button @click="openMenu" :aria-current="page==='workers'?'page':null"><template v-if="manager"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M4 5h16" />
   <path d="M4 12h16" />
   <path d="M4 19h16" />

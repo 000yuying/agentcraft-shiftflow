@@ -218,12 +218,103 @@ const staffPage = {
   }
 };
 
+// 目標週由外部明確提供；不自行推算下週或限制星期一。
+const availabilityPage = {
+  props: {week: {type: String, default: ''}, dirtyChange: Function},
+  template: `
+    <section class="availability-page" aria-labelledby="availability-title">
+      <h1 id="availability-title">報班：可上班時段</h1>
+      <p v-if="!week" class="muted" role="status">尚未指定報班週，請等待店長提供目標週。</p>
+      <template v-else>
+        <p class="muted">{{week}} – {{days.at(-1)?.date}}</p>
+        <p v-if="loading" role="status">正在載入報班…</p>
+        <div v-if="failure" role="alert"><p>{{failure}}</p><button @click="load" :disabled="loading||saving||dirty">重新載入</button><p v-if="dirty" class="muted">已保留勾選，可再次送出。</p></div>
+        <template v-if="record">
+          <p class="availability-deadline">{{deadlineLabel}}</p>
+          <p v-if="!record.deadline" role="status">尚未設定截止時間，本週尚未開放報班。</p>
+          <p v-else-if="!editable" role="status">本週報班已截止或關閉，無法修改。</p>
+          <p class="muted">點一下切換：<span v-for="period in periods" :key="period.id" class="availability-legend" :class="period.id">{{period.label}}</span></p>
+          <div class="availability-days">
+            <div v-for="day in days" :key="day.date" class="availability-day">
+              <span><b>週{{day.weekday}}</b><small>{{day.date.slice(5).replace('-', '/')}}</small></span>
+              <button v-for="period in periods" :key="period.id" :class="period.id" :aria-label="day.date+' 週'+day.weekday+' '+period.label" :aria-pressed="has(day.date,period.id)" :disabled="!editable||saving||loading" @click="toggle(day.date,period.id)">{{period.label}}</button>
+            </div>
+          </div>
+          <p class="muted">已勾 {{slots.length}} 個時段 · {{record.submitted?'已送出':'尚未送出'}}{{dirty?' · 有未送出的修改':''}}</p>
+          <p v-if="!slots.length" class="muted">送出空白清單代表整週無法上班。</p>
+          <p role="status">{{message}}</p>
+          <button class="primary availability-submit" :disabled="!editable||saving||loading" @click="save">{{saving?'正在送出…':record.submitted?'更新報班':'送出報班'}}</button>
+        </template>
+      </template>
+    </section>`,
+  setup(props) {
+    const record = ref(null), slots = ref([]), loading = ref(false), saving = ref(false);
+    const failure = ref(''), message = ref(''), now = ref(Date.now());
+    const periods = [{id:'early',label:'早'},{id:'mid',label:'中'},{id:'late',label:'晚'}];
+    const canonical = value => JSON.stringify([...value].sort((a,b)=>(a.date+a.period).localeCompare(b.date+b.period)));
+    const dirty = computed(() => !!record.value && canonical(slots.value)!==canonical(record.value.slots));
+    watch(dirty, value=>props.dirtyChange?.(value), {flush:'sync'});
+    const days = computed(() => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(props.week)) return [];
+      const start = new Date(props.week+'T00:00:00Z');
+      if (!Number.isFinite(+start) || start.toISOString().slice(0,10)!==props.week) return [];
+      return Array.from({length:7}, (_,i) => {const d=new Date(+start+i*86400000);return {date:d.toISOString().slice(0,10),weekday:'日一二三四五六'[d.getUTCDay()]};});
+    });
+    const editable = computed(() => !!record.value?.open && !!record.value.deadline && now.value < Date.parse(record.value.deadline));
+    // 保留伺服器提供的時差，避免以裝置時區誤標截止時間。
+    const deadlineLabel = computed(() => record.value?.deadline ? '截止時間：'+record.value.deadline.replace('T',' ') : '截止時間尚未設定');
+    let generation = 0;
+    async function load() {
+      if (saving.value || dirty.value) return;
+      const request = ++generation, week = props.week;
+      record.value=null; slots.value=[]; failure.value=''; message.value='';
+      if (!week) {loading.value=false; return;}
+      if(days.value.length!==7) {failure.value='目標週日期格式不正確。'; loading.value=false; return;}
+      loading.value=true;
+      try {
+        const value = await api('/api/availability/'+week+'/me');
+        if(request!==generation) return;
+        if(value.week_start!==week) throw Error('伺服器回傳的報班週不符，請重新載入。');
+        record.value=value; slots.value=value.slots.map(s=>({...s})); now.value=Date.now();
+      } catch(e) {if(request===generation) failure.value=e.message;}
+      finally {if(request===generation) loading.value=false;}
+    }
+    const has = (date,period) => slots.value.some(s=>s.date===date&&s.period===period);
+    function toggle(date,period) {
+      now.value=Date.now();
+      if(!editable.value||loading.value||saving.value||!days.value.some(d=>d.date===date)||!periods.some(p=>p.id===period)) return;
+      slots.value=has(date,period)?slots.value.filter(s=>s.date!==date||s.period!==period):[...slots.value,{date,period}]; message.value='';
+    }
+    async function save() {
+      now.value=Date.now();
+      if(!editable.value||saving.value||loading.value) return;
+      if(!slots.value.length&&!confirm('確定送出整週無法上班？這會取代原有報班。')) return;
+      saving.value=true; failure.value=''; message.value='';
+      const request=generation, week=props.week;
+      try {
+        const value=await api('/api/availability/'+week+'/me',{slots:slots.value.map(s=>({...s}))},'PUT');
+        if(request!==generation) return;
+        record.value=value; slots.value=value.slots.map(s=>({...s})); message.value='報班已送出，截止前可再次修改。';
+      } catch(e) {if(request===generation) failure.value=e.message;}
+      finally {saving.value=false; now.value=Date.now();if(request!==generation) load();}
+    }
+    watch(()=>props.week,()=>{++generation;record.value=null;slots.value=[];load();},{immediate:true});
+    return {record,slots,loading,saving,failure,message,now,periods,days,dirty,editable,deadlineLabel,load,has,toggle,save};
+  },
+  mounted() {
+    this.clock = setInterval(()=>{this.now=Date.now();},1000);
+    this.unload = event => {if(this.dirty||this.saving){event.preventDefault();event.returnValue='';}};
+    addEventListener('beforeunload',this.unload);
+  },
+  beforeUnmount() {clearInterval(this.clock);removeEventListener('beforeunload',this.unload);},
+};
+
 const workspaceApp = {
   components: {StaffPage: staffPage},
   template: document.querySelector("#app").innerHTML,
   // 建立工作台狀態、衍生資料與操作。
   async setup() {
-    const staffRecords = ref([]), staffDirty = ref(false);
+    const staffRecords = ref([]), staffDirty = ref(false), availabilityDirty = ref(false);
     let hydrating = false;
     const manager = identity.role === "manager",
       workspace = ref(emptyWorkspace()),
@@ -333,6 +424,7 @@ const workspaceApp = {
       workers: "員工",
       types: "班別",
       demand: "人力需求",
+      availability: "可上班時段",
     };
     const search = ref("");
     const dark = ref(document.documentElement.dataset.theme === "dark");
@@ -795,7 +887,7 @@ const workspaceApp = {
     async function logout() {
       try {
         if (
-          (staffDirty.value || saver.dirty() || manual.value.length || leaves.value.length) &&
+          (availabilityDirty.value || staffDirty.value || saver.dirty() || manual.value.length || leaves.value.length) &&
           !confirm("還有未儲存的修改，確定登出嗎？")
         )
           return;
@@ -870,7 +962,8 @@ const workspaceApp = {
     }
     await loadWorkspace();
     return {
-      staffRecords, staffDirty,
+      staffRecords, staffDirty, availabilityDirty,
+      openAvailability: () => {location.hash = "#availability";},
       leaves,
       leaveForm,
       view,
@@ -959,6 +1052,7 @@ const workspaceApp = {
     };
   },
 };
+workspaceApp.components.AvailabilityPage = availabilityPage;
 if (identityResponse?.ok) {
   const root = createApp({
     template:

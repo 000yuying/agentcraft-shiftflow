@@ -1073,3 +1073,23 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
 .staff-search-wrap .staff-search { padding-left:calc(var(--ac-s3) + var(--ac-f18) + var(--ac-s2)); }
 .staff-check{display:inline-flex;align-items:center;justify-content:center;width:var(--ac-f20);height:var(--ac-f20);flex-shrink:0;border:var(--ac-line) solid var(--ac-border);border-radius:var(--ac-r1);color:var(--ac-on-primary)}
 .staff-store[aria-pressed=true] .staff-check{background:var(--ac-primary);border-color:var(--ac-primary)}
+
+/* SHIFT-S019：七日獨立報班，不沿用可橫向捲動的週班表。 */
+.availability-page { max-width: var(--ac-login); margin: var(--ac-s6) auto; padding: var(--ac-space-20); color: var(--ac-text); }
+.availability-page h1 { font-size: var(--ac-f20); }
+.availability-page p { font-size: var(--ac-f13); line-height: var(--ac-leading-body); }
+.availability-days { display: grid; gap: var(--ac-s2); margin-block: var(--ac-space-14); }
+.availability-day { display: flex; align-items: center; gap: var(--ac-space-10); padding: var(--ac-space-6) var(--ac-s3); border-radius: var(--ac-r3); background: var(--ac-surface); }
+.availability-day > span { min-width: var(--ac-touch); display: flex; flex-direction: column; }
+.availability-day small { color: var(--ac-muted); font-size: var(--ac-f12); }
+.availability-day button { flex: 1; min-width: var(--ac-touch); min-height: var(--ac-touch); padding: var(--ac-s1); border-radius: var(--ac-radius-9); border: var(--ac-line) solid var(--ac-border-strong); background: var(--ac-surface); color: var(--ac-muted); font-weight: var(--ac-weight-bold); }
+.availability-day button[aria-pressed=true].early,.availability-legend.early { background: var(--ac-early-bg); color: var(--ac-early); }
+.availability-day button[aria-pressed=true].mid,.availability-legend.mid { background: var(--ac-mid-bg); color: var(--ac-mid); }
+.availability-day button[aria-pressed=true].late,.availability-legend.late { background: var(--ac-late-bg); color: var(--ac-late); }
+.availability-day button[aria-pressed=true] { border-color: currentColor; }
+.availability-page button:disabled { opacity: 1; cursor: not-allowed; }
+.availability-legend { display: inline-block; padding: var(--ac-s1) var(--ac-s2); margin-left: var(--ac-space-6); border-radius: var(--ac-radius-6); }
+.availability-submit { width: 100%; min-height: var(--ac-s12); border-radius: var(--ac-radius-14); }
+.availability-page button:focus-visible { outline: var(--ac-focus) solid var(--ac-focus-color); outline-offset: var(--ac-focus); }
+
+@media (max-width: 1023px) { .availability-page { padding-bottom: var(--ac-space-100); } }
