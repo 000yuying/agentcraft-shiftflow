@@ -80,7 +80,7 @@ def reset():
     with auth.database() as db:
         db.execute('BEGIN IMMEDIATE')
         try:
-            for table in ('sessions', 'attempts', 'users', 'workspace', 'schedules', 'staff', 'staff_history', 'availability_windows', 'availabilities'):
+            for table in ('publication_recipients', 'publications', 'sessions', 'attempts', 'users', 'workspace', 'schedules', 'staff', 'staff_history', 'availability_windows', 'availabilities'):
                 db.execute(f'DELETE FROM {table}')
             db.executemany('INSERT INTO users VALUES (?, ?, ?, ?)', users)
             db.execute('INSERT INTO workspace VALUES (1, ?, ?)', (json.dumps(data, ensure_ascii=False), json.dumps(result, ensure_ascii=False)))
