@@ -9,14 +9,9 @@ from .availability import own_code
 from .staff_http import read_body, BodyTooLarge
 
 
-def require_publication_policy():
-    """七項發布檢查尚無規則；未獲人工確認前不讓草稿成為正式發布。"""
-    raise service.Conflict('發布前檢查範圍尚待本人確認，正式發布暫不開放。')
-
-
 def execute(user, action, week_start=None, source=None, version=None, value=None, notification_id=None):
     try:
-        if action not in ('notifications', 'read') and user['role'] != 'manager':
+        if action not in ('notifications', 'read', 'own') and user['role'] != 'manager':
             raise PermissionError('需要排班管理者權限。')
         if action == 'draft' and source not in ('workspace', 'saved'):
             raise ValueError()
@@ -31,16 +26,17 @@ def execute(user, action, week_start=None, source=None, version=None, value=None
         week = service.week_key(week_start) if week_start else None
         with database() as db:
             db.execute('BEGIN IMMEDIATE')
-            if action in ('notifications', 'read'):
+            if action in ('notifications', 'read', 'own'):
                 code = own_code(db, user['username'])
                 person = next(p for p in staff.records(db) if p['code'] == code)
                 if not person['active'] or person['account_status'] != 'active':
                     raise PermissionError('員工或帳號連結尚未啟用。')
+                if action == 'own':
+                    return service.own_publication(db, week, code)
                 return service.notifications(db, user['username'], code, notification_id)
             if action == 'draft':
                 return service.draft(db, week, source)
             if action == 'publish':
-                require_publication_policy()
                 return service.publish(db, week, value, user['username'])
             if action == 'detail':
                 return service.publication(db, week, version)
@@ -57,6 +53,10 @@ def execute(user, action, week_start=None, source=None, version=None, value=None
 
 
 def install(app):
+    @app.get('/api/publications/{week_start}/mine')
+    def get_own_publication(week_start: str, request: Request):
+        return execute(request.state.user, 'own', week_start)
+
     @app.get('/api/publications/{week_start}/draft')
     def get_draft(week_start: str, source: str, request: Request):
         return execute(request.state.user, 'draft', week_start, source)

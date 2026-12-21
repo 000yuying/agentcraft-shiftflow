@@ -1,4 +1,4 @@
-"""班表發布快照與系統內收件紀錄；不提供外部傳送或員工版本查閱。"""
+"""班表發布快照與系統內收件紀錄；提供本人最新發布版，不提供外部傳送。"""
 import hashlib
 import json
 from datetime import date, datetime, timedelta, timezone
@@ -6,6 +6,9 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictInt, StringConstraints
 from . import staff
 from .workspace import Record
+
+LIMITATIONS = ['僅檢查既有排班限制；工時、休息、勞動法規、請假與假日檢查未提供。',
+                '僅建立系統內通知；不傳送簡訊、Email 或推播。']
 
 Source = Literal['workspace', 'saved']
 
@@ -91,9 +94,7 @@ def draft(db, week, source):
     revision, snapshot, _ = candidate(db, week, source)
     return {'week_start': week.isoformat(), 'latest_version': latest_version(db, week),
             'revision': revision, 'snapshot': snapshot,
-            'limitations': ['發布前檢查範圍尚待本人確認，正式發布暫不開放。',
-                            '僅檢查既有排班限制；工時、休息、勞動法規、請假與假日檢查未提供。',
-                            '僅建立系統內通知；不傳送簡訊、Email 或推播。']}
+            'limitations': LIMITATIONS}
 
 
 def publication(db, week, version):
@@ -103,7 +104,7 @@ def publication(db, week, version):
     recipients = [dict(r) for r in db.execute('SELECT code,status,read_at FROM publication_recipients WHERE publication_id=? ORDER BY code', (row['id'],))]
     return {'week_start': row['week_start'], 'version': row['version'], 'revision': row['revision'],
             'published_at': row['published_at'], 'published_by': row['actor'],
-            'snapshot': json.loads(row['snapshot']), 'recipients': recipients}
+            'snapshot': json.loads(row['snapshot']), 'recipients': recipients, 'limitations': LIMITATIONS}
 
 
 def publish(db, week, value, actor):
@@ -146,3 +147,19 @@ def notifications(db, username, code, notification_id=None):
                    (datetime.now(timezone.utc).isoformat(), notification_id))
         return next(i for i in notifications(db, username, code)['items'] if i['id'] == notification_id)
     return {'items': [{**dict(r), 'title': '班表已發布', 'channel': 'in_app'} for r in rows]}
+
+
+def own_publication(db, week, code):
+    """只投影指定週最新版本的本人班次，絕不退回較舊版本。"""
+    version = latest_version(db, week)
+    if not version:
+        raise LookupError()
+    value = publication(db, week, version)
+    snapshot = value['snapshot']
+    if not any(w['code'] == code for w in snapshot['workers']):
+        raise LookupError()
+    assigned = {a['shift_id'] for a in snapshot['result']['assignments'] if code in a['worker_ids']}
+    return {'week_start': value['week_start'], 'version': version,
+            'published_at': value['published_at'], 'code': code,
+            'shifts': [{'id': s['id'], 'date': s['date']} for s in snapshot['payload']['shifts'] if s['id'] in assigned],
+            'types': snapshot['types'], 'limitations': LIMITATIONS}

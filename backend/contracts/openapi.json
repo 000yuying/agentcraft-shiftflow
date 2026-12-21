@@ -1827,7 +1827,7 @@
             }
           }
         },
-        "description": " 僅 manager 可查閱版本；員工新版本查閱範圍未定，沒有員工班表版本 API。"
+        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
       }
     },
     "/api/publications/{week_start}": {
@@ -1912,7 +1912,7 @@
             }
           }
         },
-        "description": " 僅 manager 可查閱版本；員工新版本查閱範圍未定，沒有員工班表版本 API。"
+        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
       },
       "post": {
         "summary": "管理者發布不可變班表快照並建立系統內通知",
@@ -1983,7 +1983,7 @@
             }
           },
           "409": {
-            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更；發布政策尚未確認（目前預設）",
+            "description": "無可行班表、違反既有排班限制、員工識別不完整、草稿或發布版本已變更",
             "content": {
               "application/json": {
                 "schema": {
@@ -2042,7 +2042,7 @@
             }
           }
         },
-        "description": "目前正式發布固定回 409：設計稿發布前阻擋檢查範圍尚待本人確認。以下為待啟用核心契約與隔離測試行為，不能視為正式發布已可用。先取得 draft；提交 source、revision 與 expected_version（首次為 0）。相同請求重送不新增版本與通知；同內容再次發布亦不新增。修改需重新產生保存並取得候選。同週版本依序遞增。收件人為候選班表 workers 全員；發布當下 active 且明確連結 active 帳號者 recorded，其餘 unavailable，沒有外部傳送、補發或自動繼承新連結。僅驗證既有排班限制，不代表設計稿七項或法規檢查通過。 僅 manager 可查閱版本；員工新版本查閱範圍未定，沒有員工班表版本 API。"
+        "description": "僅 manager 可發布；驗證系統既有排班限制，通過即可正式發布。未檢查工時、休息、勞動法規、請假與假日，回應 limitations 明示範圍。提交 source、revision、expected_version；草稿或版號衝突及違反既有限制回 409。相同請求或內容重送不新增版本／通知。通知班表 workers 全員（含零班者），啟用且連結有效帳號者 recorded，其餘 unavailable；僅系統內、不補發、不撤回。員工由 mine 查本人最新發布版；既有草稿 API 權限未變。"
       }
     },
     "/api/publications/{week_start}/versions/{version}": {
@@ -2136,7 +2136,7 @@
             }
           }
         },
-        "description": " 僅 manager 可查閱版本；員工新版本查閱範圍未定，沒有員工班表版本 API。"
+        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
       }
     },
     "/api/notifications": {
@@ -2321,6 +2321,82 @@
           }
         },
         "description": "無請求內容。僅本人通知可操作；確認表示收到通知，不表示已閱讀班表、同意工時或簽署。查詢通知不自動確認。"
+      }
+    },
+    "/api/publications/{week_start}/mine": {
+      "get": {
+        "summary": "查詢本人指定週最新發布班表",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "明確七日區間第一日，沿用報班契約，不強制星期一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPublication"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "員工未連結或連結／員工尚未啟用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定週未發布或最新版不含本人",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "需啟用且明確連結的員工帳號。僅回本人班次及班別定義，不回其他員工、需求人數、完整快照或收件狀態；零班者回空 shifts。指定週尚未發布或最新版不含本人回 404，不回退舊版。沒有歷史或撤回端點。",
+        "operationId": "getOwnPublication"
       }
     }
   },
@@ -3790,7 +3866,8 @@
           "published_at",
           "published_by",
           "snapshot",
-          "recipients"
+          "recipients",
+          "limitations"
         ],
         "properties": {
           "week_start": {
@@ -3818,6 +3895,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PublicationRecipient"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -3929,6 +4012,97 @@
             "items": {
               "$ref": "#/components/schemas/InAppNotification"
             }
+          }
+        }
+      },
+      "OwnPublication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "version",
+          "published_at",
+          "limitations",
+          "code",
+          "shifts",
+          "types"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "code": {
+            "type": "string"
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "date"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 69
+                },
+                "time": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "color": {
+                  "enum": [
+                    "early",
+                    "mid",
+                    "late",
+                    "amber",
+                    "rose"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "time",
+                "color"
+              ]
+            },
+            "maxItems": 14,
+            "uniqueItems": true
           }
         }
       }

@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
-from app import auth, publications, staff, publications_http
+from app import auth, publications, staff
 from app.main import app
 from test_auth import signed, PASSWORD
 from test_staff import seed
@@ -13,9 +13,7 @@ from test_staff import seed
 BASE = '/api/publications/2026-12-07'
 
 @pytest.fixture
-def clients(monkeypatch):
-    # 僅隔離測試版本／通知流程；正式 HTTP 阻擋另有專項測試。
-    monkeypatch.setattr(publications_http, 'require_publication_policy', lambda: None)
+def clients():
     manager, employee = signed(), signed('viewer')
     person = seed(manager)
     person.update(account_username='viewer', account_status='active')
@@ -23,15 +21,14 @@ def clients(monkeypatch):
     return manager, employee, person
 
 
-def test_unconfirmed_publication_policy_blocks_http():
-    manager = signed()
-    seed(manager)
+def test_confirmed_policy_publishes_through_real_http(clients):
+    manager, _, _ = clients
     response = manager.post(BASE, json=draft(manager))
-    assert response.status_code == 409
-    assert '尚待本人確認' in response.json()['error']
-    with auth.database() as db:
-        assert db.execute('SELECT count(*) FROM publications').fetchone()[0] == 0
-        assert db.execute('SELECT count(*) FROM publication_recipients').fetchone()[0] == 0
+    assert response.status_code == 200
+    assert '勞動法規' in response.json()['limitations'][0]
+    spec = json.loads(Path('contracts/openapi.json').read_text())
+    schema = spec['components']['schemas']['Publication']
+    assert set(response.json()) == set(schema['required']) == set(schema['properties'])
 
 
 def draft(manager, source='workspace'):
@@ -103,6 +100,7 @@ def test_unlinked_same_name_isolation_and_no_backfill(clients):
     person['account_status'] = 'disabled'
     manager.put('/api/staff/' + person['code'], json=person)
     assert employee.get('/api/notifications').status_code == 401
+    assert employee.get(BASE + '/mine').status_code == 401
 
 
 def test_permissions_csrf_origin_and_limits(clients):
@@ -196,14 +194,14 @@ def test_contract_input_and_response_fields(clients):
     assert spec['components']['schemas']['PublishWrite'] == publications.PublishWrite.model_json_schema()
     manager.post(BASE, json=draft(manager))
     nid = employee.get('/api/notifications').json()['items'][0]['id']
-    for path, url, method, client in [('/api/publications/{week_start}/draft', BASE + '/draft?source=workspace', 'get', manager), ('/api/publications/{week_start}', BASE, 'get', manager), ('/api/publications/{week_start}/versions/{version}', BASE + '/versions/1', 'get', manager), ('/api/notifications', '/api/notifications', 'get', employee), ('/api/notifications/{notification_id}/read', f'/api/notifications/{nid}/read', 'put', employee)]:
+    for path, url, method, client in [('/api/publications/{week_start}/draft', BASE + '/draft?source=workspace', 'get', manager), ('/api/publications/{week_start}', BASE, 'get', manager), ('/api/publications/{week_start}/versions/{version}', BASE + '/versions/1', 'get', manager), ('/api/publications/{week_start}/mine', BASE + '/mine', 'get', employee), ('/api/notifications', '/api/notifications', 'get', employee), ('/api/notifications/{notification_id}/read', f'/api/notifications/{nid}/read', 'put', employee)]:
         response = client.request(method, url)
         ref = spec['paths'][path][method]['responses']['200']['content']['application/json']['schema']['$ref']
         schema = spec['components']['schemas'][ref.split('/')[-1]]
         assert set(response.json()) == set(schema['properties']) == set(schema['required'])
 
 
-@pytest.mark.parametrize('failure', ['infeasible', 'unknown', 'missing', 'coverage', 'unavailable', 'max', 'date', 'duplicate'])
+@pytest.mark.parametrize('failure', ['infeasible', 'unknown', 'missing', 'coverage', 'unavailable', 'max', 'date', 'duplicate', 'daily'])
 def test_invalid_saved_results_do_not_publish(clients, failure):
     manager, _, _ = clients
     with auth.database() as db:
@@ -221,14 +219,21 @@ def test_invalid_saved_results_do_not_publish(clients, failure):
             payload['workers'][0]['max_shifts'] = 0
         elif failure == 'date':
             payload['shifts'][0]['date'] = '2026-12-06'
+        elif failure == 'daily':
+            second = {**payload['shifts'][0], 'id': 'same-day-second'}
+            payload['shifts'].append(second)
+            payload['workers'][0]['available'].append(second['id'])
+            result['assignments'].append({**result['assignments'][0], 'shift_id': second['id']})
         else:
             code = payload['workers'][0]['id']
             payload['shifts'][0]['demand'] = 2
             result['assignments'][0]['worker_ids'] = [code, code]
         db.execute('INSERT INTO schedules VALUES (1,?,?)', (json.dumps(payload), json.dumps(result)))
     assert manager.get(BASE + '/draft?source=saved').status_code == 409
+    assert manager.post(BASE, json={'source': 'saved', 'revision': '0' * 64, 'expected_version': 0}).status_code == 409
     with auth.database() as db:
         assert db.execute('SELECT count(*) FROM publications').fetchone()[0] == 0
+        assert db.execute('SELECT count(*) FROM publication_recipients').fetchone()[0] == 0
 
 
 def test_relinked_account_cannot_read_previous_employee_receipts(clients):
@@ -251,3 +256,50 @@ def test_disabled_recipient_does_not_claim_delivery(clients):
     first = manager.post(BASE, json=draft(manager)).json()
     assert first['recipients'] == [{'code': person['code'], 'status': 'unavailable', 'read_at': None}]
     assert 'phone' not in json.dumps(first) and 'password' not in json.dumps(first)
+
+
+def test_own_latest_publication_isolation(clients):
+    manager, employee, person = clients
+    url = BASE + '/mine'
+    assert TestClient(app).get(url).status_code == 401
+    assert manager.get(url).status_code == 403
+    assert employee.get(url).status_code == 404
+    other = manager.post('/api/staff', json={**person, 'code': None, 'name': '其他員工', 'account_username': None, 'account_status': 'unlinked'}).json()
+    codes = [person['code'], other['code']]
+    shifts = [{'id': day + '_早班', 'date': day, 'demand': 1} for day in ['2026-12-07', '2026-12-08']]
+    payload = {'workers': [{'id': c, 'max_shifts': 5, 'available': [s['id'] for s in shifts]} for c in codes], 'shifts': shifts}
+    result = {'status': 'feasible', 'message': '', 'assignments': [{'shift_id': s['id'], 'date': s['date'], 'worker_ids': [c]} for s, c in zip(shifts, codes)]}
+    with auth.database() as db:
+        db.execute('INSERT INTO schedules VALUES (1,?,?)', (json.dumps(payload), json.dumps(result)))
+    assert manager.post(BASE, json=draft(manager, 'saved')).status_code == 200
+    own = employee.get(url).json()
+    assert own['version'] == 1 and own['code'] == person['code']
+    assert own['shifts'] == [{'id': shifts[0]['id'], 'date': shifts[0]['date']}]
+    assert other['code'] not in json.dumps(own) and shifts[1]['id'] not in json.dumps(own)
+    for a in result['assignments']:
+        a['worker_ids'] = [other['code']]
+    with auth.database() as db:
+        db.execute('UPDATE schedules SET result=?', (json.dumps(result),))
+    assert employee.get(url).json() == own
+    assert manager.post(BASE, json=draft(manager, 'saved')).json()['version'] == 2
+    assert employee.get(url).json()['shifts'] == []
+    assert employee.get(url).json()['version'] == 2
+    assert len(employee.get('/api/notifications').json()['items']) == 2
+    assert employee.get(BASE + '/versions/1').status_code == 403
+    assert employee.get('/api/publications/2026-12-14/mine').status_code == 404
+    assert employee.get('/api/publications/bad/mine').status_code == 422
+    payload['workers'] = payload['workers'][1:]
+    with auth.database() as db:
+        db.execute('UPDATE schedules SET payload=?', (json.dumps(payload),))
+    assert manager.post(BASE, json=draft(manager, 'saved')).json()['version'] == 3
+    assert employee.get(url).status_code == 404
+    person.update(account_username=None, account_status='unlinked')
+    manager.put('/api/staff/' + person['code'], json=person)
+    assert employee.get(url).status_code == 403
+    other.update(account_username='viewer', account_status='active')
+    manager.put('/api/staff/' + other['code'], json=other)
+    assert employee.get(url).json()['code'] == other['code']
+    assert len(employee.get(url).json()['shifts']) == 2
+    other['active'] = False
+    manager.put('/api/staff/' + other['code'], json=other)
+    assert employee.get(url).status_code == 403
