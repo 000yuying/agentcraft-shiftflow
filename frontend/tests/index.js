@@ -12,3 +12,5 @@ import './staff.test.mjs';
 import "./ui.test.mjs";
 
 import "./assets.test.mjs";
+
+import "./availability.test.mjs";
