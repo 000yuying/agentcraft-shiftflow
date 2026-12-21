@@ -2093,7 +2093,7 @@
           "types",
           "demand"
         ],
-        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。"
+        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。舊介面的姓名比對以目前工作區員工為準，不受已移出工作區的同名員工影響。"
       },
       "WorkspaceWrite": {
         "type": "object",

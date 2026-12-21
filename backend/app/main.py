@@ -100,7 +100,7 @@ def latest_schedule(identity: Literal['name', 'code'] = 'name'):
             return {'payload': None, 'result': None}
         payload, result = json.loads(row['payload']), json.loads(row['result'])
         if identity == 'name':
-            mapping = staff.aliases(staff.records(db))
+            mapping = staff.current_aliases(db)
             for w in payload.get('workers', []):
                 w['id'] = mapping.get(w['id'], w['id'])
             result = staff.remap_result(result, mapping)

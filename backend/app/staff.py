@@ -94,6 +94,15 @@ def aliases(workers):
     return result
 
 
+def current_aliases(db):
+    """呼叫前須先 migrate。目前工作區員工沿用畫面上的相容姓名，不受已移出者同名影響。"""
+    mapping = aliases(records(db))
+    row = db.execute('SELECT data FROM workspace WHERE id=1').fetchone()
+    if row:
+        mapping.update(aliases(json.loads(row['data'])['workers']))
+    return mapping
+
+
 def remap_result(result, mapping):
     value = copy.deepcopy(result)
     if value:
@@ -255,7 +264,7 @@ def normalize_schedule(db, payload):
     """舊求解入口只轉換已知姓名；獨立求解契約的外部識別仍保留。"""
     migrate(db)
     workers = records(db)
-    mapping = aliases(workers)
+    mapping = current_aliases(db)
     reverse = {name: code for code, name in mapping.items()}
     value = copy.deepcopy(payload)
     if isinstance(value, dict) and isinstance(value.get('workers'), list):

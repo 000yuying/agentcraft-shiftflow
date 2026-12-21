@@ -251,3 +251,31 @@ def test_disable_other_manager_with_login_manager_remaining(linked):
     assert other.get('/api/auth/me').status_code == 401
     assert other.post('/api/auth/login', json={'username': 'other', 'password': PASSWORD}).status_code == 401
     assert client.get('/api/auth/me').status_code == 200
+
+
+@pytest.mark.parametrize('active', [True, False])
+def test_removed_same_name_does_not_break_code_identity(active):
+    from app.workspace import Workspace
+    client = signed()
+    seed(client)
+    assert client.put('/api/workspace', json={'workspace': {**workspace(), 'workers': []}}).status_code == 200
+    assert client.put('/api/workspace', json={'workspace': workspace()}).status_code == 200
+    current = client.get('/api/workspace?identity=code').json()['workspace']['workers'][0]
+    assert current['code'] == 'E-002'
+    if not active:
+        profile = client.get('/api/staff/E-002').json()
+        assert client.put('/api/staff/E-002', json={**profile, 'active': False}).status_code == 200
+    # 舊介面仍以畫面上的姓名送出，須對到目前工作區的編號，而不是當成外部識別。
+    payload = Workspace.model_validate(workspace()).payload()
+    result = client.post('/api/schedules/solve?identity=code', json=payload).json()
+    if not active:
+        assert result['status'] == 'infeasible'
+        return
+    assert result['assignments'][0]['worker_ids'] == ['E-002']
+    assert client.post('/api/schedules/save', json=payload).status_code == 200
+    saved = client.get('/api/schedules/latest?identity=code').json()
+    assert [w['id'] for w in saved['payload']['workers']] == ['E-002']
+    assert saved['result'] == result
+    legacy = client.get('/api/schedules/latest').json()
+    assert [w['id'] for w in legacy['payload']['workers']] == ['測試員工']
+    assert legacy['result']['assignments'][0]['worker_ids'] == ['測試員工']
