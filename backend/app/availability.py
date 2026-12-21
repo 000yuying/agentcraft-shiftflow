@@ -65,6 +65,18 @@ def window(db, week):
             'open': deadline is not None and now() < datetime.fromisoformat(deadline)}
 
 
+def current_window(db):
+    instant = now()
+    rows = db.execute('SELECT week_start, deadline FROM availability_windows').fetchall()
+    opened = [(datetime.fromisoformat(row['deadline']), row['week_start'], row['deadline'])
+              for row in rows if instant < datetime.fromisoformat(row['deadline'])]
+    if not opened:
+        return {'week_start': None, 'deadline': None, 'open': False}
+    # ISO 字串的時差可能不同，須以實際時間排序；同時截止以週起點穩定排序。
+    _, week, deadline = min(opened)
+    return {'week_start': week, 'deadline': deadline, 'open': True}
+
+
 def configure(db, week, value):
     key = validate_week(week)
     db.execute('INSERT INTO availability_windows VALUES (?,?) ON CONFLICT(week_start) DO UPDATE SET deadline=excluded.deadline',

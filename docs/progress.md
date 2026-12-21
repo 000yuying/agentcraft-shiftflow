@@ -10,6 +10,22 @@
 
 最終發布／契約測試 25 passed，含同日重複排班阻擋、本人隔離、新版取代、零班通知及授權。完整後端於最後補案例／斷言前為 161 passed、2 failed（缺 DATABASE_URL，PostgreSQL Migration／交易未驗證）；2 項既有棄用警告。兩項規範及差異檢查通過。無新增依賴、前端或部署變動，未 commit／push、合併或人工驗收。Portal 共用目錄有未提交內容且超出可寫範圍，全域索引待交接者同步。核定決定、API 與驗證時間點見 [SHIFT-S030](ai/SHIFT-S030.md)。
 
+2026-12-21 併入 `origin/develop`（含 SHIFT-S019／S069／S072）解衝突，雙方 API 契約與紀錄皆保留。合併後於臨時 PostgreSQL 18.3 執行 `alembic upgrade head` 與後端全套 167 passed（上列 PostgreSQL 未驗限制已補驗），前端 83 passed，兩項規範檢查通過；未重跑瀏覽器或人工驗收。
+
+## SHIFT-S019 設計比對修正（2026-12-21）
+
+依派工者比對結果修正報班早班琥珀色（沿用週班表既有 tokens）、單行週區間與保留原始時差的截止時分、補「空白＝不可」。保留 S072／S019 未提交成果。根目錄指定測試 80 通過／3 失敗（既有 local-config 工作目錄相對路徑）；frontend 目錄同套測試 83 全數通過，規範、語法與差異檢查通過。未重跑瀏覽器或人工驗收，未 commit／push；待 Code Review，Portal 由派工者同步。詳見 [設計比對修正](ai/SHIFT-S019.md#2026-12-21-設計比對修正)。
+
+## SHIFT-S072 目前開放報班週查詢（2026-12-21）
+
+待 Code Review。新增登入唯讀 `GET /api/availability/windows/current`，不與週參數路由衝突；依派工者指定規則取截止最近且尚未截止者，以實際時間比較時差，沒有開放週明確回傳 null 週／期限及 open=false。OpenAPI 與契約測試同步，沿用 window 登入權限，不需員工連結。相關報班及契約 31 passed；完整後端 144 passed、2 failed（缺 DATABASE_URL，PostgreSQL 未驗）。未新增依賴、commit／push、合併或部署。詳見 [任務紀錄](ai/SHIFT-S072.md)。
+
+## SHIFT-S019 員工報班前端（2026-12-21 接續）
+
+待 Code Review，原目標週來源受阻已解除。依本人定案串接 S072 查詢，先取目標週再查本人，保留任意星期起點；無開放週顯示空狀態，查詢失敗顯示錯誤與重試。保留截止顯示、草稿與保存鎖定；本次只顯示勾選時段數，店長截止設定 UI 另補設計，不計算希望工時。
+
+前端全套 81 passed、0 failed，報班測試 8 項；兩項工程規範、JS 語法與差異檢查通過。Playwright 缺套件，實際電腦／手機深淺色畫面、真實前後端整合與人工驗收未執行。未 commit／push、合併或部署；Portal 超出可寫範圍，由派工者匯入 S072／S019 工單留言並同步 state.json。詳見 [任務紀錄](ai/SHIFT-S019.md)。
+
 ## SHIFT-S018 員工報班後端（2026-12-20）
 
 本人已確認逐週含時區截止設定、截止前整週覆蓋與空清單、單一工作區授權及報班不接求解，原受阻解除，狀態改為待 Code Review。新增截止設定／查詢、本人保存／查詢及 manager 全體查詢五個 API，沿用登入、CSRF、同來源、中文錯誤與 SQLite；OpenAPI 已同步，未新增套件或修改部署及既有測試。
@@ -196,3 +212,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S071：Lucide 圖示與自帶字型收尾（2026-12-16）
 
 接手 SHIFT-S067 第三輪修改並補完：移除剩餘文字符號（深色模式改純文字、門市勾選框改 CSS＋Lucide check）、spinner 加旋轉動畫、狀態頁圖示圓形底、搜尋框圖示間距。前端 73／73 通過；後端 117 通過、2 項需 DATABASE_URL 的 PostgreSQL 測試失敗（預期）；規範檢查通過；Playwright 兩尺寸淺深色截圖已檢視，Inter 載入且無 404。中文字型待核准；未 commit、push。詳見 [任務紀錄](ai/SHIFT-S071.md)。
+
+## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
+
+依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。

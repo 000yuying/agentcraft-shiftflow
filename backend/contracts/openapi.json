@@ -2398,6 +2398,39 @@
         "description": "需啟用且明確連結的員工帳號。僅回本人班次及班別定義，不回其他員工、需求人數、完整快照或收件狀態；零班者回空 shifts。指定週尚未發布或最新版不含本人回 404，不回退舊版。沒有歷史或撤回端點。",
         "operationId": "getOwnPublication"
       }
+    },
+    "/api/availability/windows/current": {
+      "get": {
+        "summary": "查詢目前開放報班的目標週",
+        "description": "登入者唯讀查詢。選取尚未截止且截止時間最近的週，以實際時間比較；同時截止時依 week_start 升冪。沒有開放週時回傳 week_start=null、deadline=null、open=false。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAvailabilityWindowResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4103,6 +4136,38 @@
             },
             "maxItems": 14,
             "uniqueItems": true
+          }
+        }
+      },
+      "CurrentAvailabilityWindowResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "deadline",
+          "open"
+        ],
+        "properties": {
+          "week_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "open": {
+            "type": "boolean"
           }
         }
       }
