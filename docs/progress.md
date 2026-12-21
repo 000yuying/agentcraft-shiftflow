@@ -188,3 +188,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S071：Lucide 圖示與自帶字型收尾（2026-12-16）
 
 接手 SHIFT-S067 第三輪修改並補完：移除剩餘文字符號（深色模式改純文字、門市勾選框改 CSS＋Lucide check）、spinner 加旋轉動畫、狀態頁圖示圓形底、搜尋框圖示間距。前端 73／73 通過；後端 117 通過、2 項需 DATABASE_URL 的 PostgreSQL 測試失敗（預期）；規範檢查通過；Playwright 兩尺寸淺深色截圖已檢視，Inter 載入且無 404。中文字型待核准；未 commit、push。詳見 [任務紀錄](ai/SHIFT-S071.md)。
+
+## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
+
+依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
