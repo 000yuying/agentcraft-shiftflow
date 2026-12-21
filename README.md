@@ -190,7 +190,7 @@ python backend/scripts/serve.py
 
 寫入 API（保存工作區、求解、保存班表）同一訪客 IP 每分鐘最多 60 次，超過回 429。
 
-映像從 Repo 根目錄建置（`docker build .`），帳號與班表存在容器的 `/data/auth.sqlite3`，請掛 volume 保存。合併到 develop／main 後 GitHub Actions 會把映像推到 GHCR；部署由本人在 Actions 手動選擇 dev／prod，主機端設定見 Infrastructure。
+映像從 Repo 根目錄建置（`docker build .`），帳號與班表存在容器的 `/data/auth.sqlite3`，請掛 volume 保存。合併到 develop／main 後 GitHub Actions 會把映像推到 GHCR；合併到 develop 後自動部署到示範／測試站（dev）；正式站（prod）由本人在 Actions 手動觸發，主機端設定見 Infrastructure。
 
 ## 三、目前狀態與限制
 
