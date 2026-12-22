@@ -31,6 +31,9 @@ def database():
         CREATE TABLE IF NOT EXISTS staff_history (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, fields TEXT NOT NULL, changes TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS availability_windows (week_start TEXT PRIMARY KEY, deadline TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS availabilities (week_start TEXT NOT NULL, code TEXT NOT NULL, slots TEXT NOT NULL, PRIMARY KEY(week_start,code));
+        CREATE TABLE IF NOT EXISTS leave_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, span TEXT NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, withdrawn_at TEXT);
+        CREATE INDEX IF NOT EXISTS leave_requests_code_date ON leave_requests (code, date);
+        CREATE TABLE IF NOT EXISTS leave_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL REFERENCES leave_requests(id), filename TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, result TEXT NOT NULL);
         ''')
         yield connection

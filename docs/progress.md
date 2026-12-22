@@ -206,3 +206,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
+
+## SHIFT-S020 後端：員工報假（2026-12-22）
+
+新增 `/api/leave-requests` 一組 API：員工建立（單日、五種假別、整天／上下半天、說明）、查詢、本人撤回待審申請，以及附件上傳與下載（JPEG／PNG／PDF，檔頭驗證，5 MiB、每筆 5 個）；管理者可查全部與下載，不能代操作。新增 `leave_requests`、`leave_attachments` 兩表並納入示範重置。OpenAPI 同步新增，核准／退回屬 SHIFT-S024、前端屬 SHIFT-S021，皆未做。待人決定事項（多日、餘額與證明、過去日期、核准後撤回、刪附件等）與取捨見 [任務紀錄](ai/SHIFT-S020.md)。未 commit、push。
