@@ -216,3 +216,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
+
+## SHIFT-S046：兩班間隔不足 11 小時警示（後端，2026-12-23）
+
+新增唯讀 `GET /api/schedules/rest-interval-check`（僅排班管理者），依班別起訖時間列出間隔不足 11 小時的員工、兩班與缺少分鐘數；含跨日班與上一週發布版交界，無法解析的班別與未檢查範圍明確標示。只警示、不擋發布。全套 196 項通過。未 commit、push；是否擋發布待本人決定；Portal 全域索引待派工者同步。詳見 [任務紀錄](ai/SHIFT-S046.md)。

@@ -197,3 +197,6 @@ install_availability(app)
 
 from .publications_http import install as install_publications
 install_publications(app)
+
+from .rest_interval_http import install as install_rest_interval
+install_rest_interval(app)
