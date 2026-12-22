@@ -206,3 +206,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
+
+## SHIFT-S044：七休一與連續上班天數警示（後端，2026-12-22）
+
+新增唯讀 `GET /api/schedules/rest-check`，依已保存班表計算每位在職員工目標週內連續上班天數（6 天提醒、7 天擋發布），OpenAPI 與契約測試同步，新檔 `rest_rules.py`／`rest_rules_http.py`，無新資料表。不跨週累計（無上週資料）。新增測試與契約測試通過；全套僅 1 項因本工作樹缺 frontend/node_modules 而失敗。未 commit、push；Portal 全域索引待派工者同步。詳見 [任務紀錄](ai/SHIFT-S044.md)。

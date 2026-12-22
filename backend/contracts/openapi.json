@@ -1765,6 +1765,49 @@
           }
         }
       }
+    },
+    "/api/schedules/rest-check": {
+      "get": {
+        "summary": "檢查已保存班表的七休一與連續上班天數",
+        "description": "唯讀。依目前工作區已保存的可行班表，逐位在職員工計算目標週（start 起七天）內連續有排班的天數：連續 6 天為 warn（提醒），連續 7 天為 block（違反每 7 天至少 1 天例假，can_publish 為 false）。跨日夜班算在開始日。尚無上週資料，不跨週累計；runs 的 open_start／open_end 為 true 表示該區間貼著週邊界，實際連續天數可能更長。已停用員工不列入。登入者皆可讀（含 viewer）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestCheckResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "尚未建立工作區或尚未產生可行班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3110,6 +3153,193 @@
           },
           "open": {
             "type": "boolean"
+          }
+        }
+      },
+      "RestCheckDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "working",
+          "run"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "working": {
+            "type": "boolean"
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7,
+            "description": "截至當天的連續上班天數；休息日為 0。"
+          }
+        }
+      },
+      "RestCheckRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_date",
+          "end_date",
+          "length",
+          "level",
+          "open_start",
+          "open_end"
+        ],
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "warn",
+              "block"
+            ]
+          },
+          "open_start": {
+            "type": "boolean",
+            "description": "區間從目標週第一天開始，上週可能仍連續。"
+          },
+          "open_end": {
+            "type": "boolean",
+            "description": "區間延續到目標週最後一天，下週可能仍連續。"
+          }
+        }
+      },
+      "RestCheckWorker": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "level",
+          "max_run",
+          "work_days",
+          "days",
+          "runs"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^E-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "block"
+            ]
+          },
+          "max_run": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "work_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "days": {
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/RestCheckDay"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "description": "只列 warn 與 block 的連續區間。",
+            "items": {
+              "$ref": "#/components/schemas/RestCheckRun"
+            }
+          }
+        }
+      },
+      "RestCheckResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "warn_days",
+          "block_days",
+          "status",
+          "can_publish",
+          "counts",
+          "items"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "warn_days": {
+            "type": "integer",
+            "description": "連續幾天起提醒（目前 6）。"
+          },
+          "block_days": {
+            "type": "integer",
+            "description": "連續幾天起擋發布（目前 7）。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "block"
+            ],
+            "description": "全體最嚴重的等級。"
+          },
+          "can_publish": {
+            "type": "boolean",
+            "description": "沒有 block 時為 true。"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ok",
+              "warn",
+              "block"
+            ],
+            "properties": {
+              "ok": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "block": {
+                "type": "integer"
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestCheckWorker"
+            }
           }
         }
       }
