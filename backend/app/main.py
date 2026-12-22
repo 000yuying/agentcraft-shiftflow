@@ -194,3 +194,7 @@ async def browser_not_found(request: Request, exc: StarletteHTTPException):
 
 from .availability_http import install as install_availability
 install_availability(app)
+
+
+from .attendance_http import install as install_attendance
+install_attendance(app)

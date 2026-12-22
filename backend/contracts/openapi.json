@@ -1765,6 +1765,258 @@
           }
         }
       }
+    },
+    "/api/attendance/punch": {
+      "post": {
+        "summary": "本人上班／下班打卡",
+        "description": "kind 為 in（上班）或 out（下班）。本人僅依 account_username 明確連結，manager 亦不能替他人打卡。client_time（含時區，選填）供離線補傳：不可晚於伺服器時間 5 分鐘以上、不可早於 24 小時前；未提供則用伺服器時間。已上班未下班再打上班、未上班就下班回 409。上班時對應班別為開始前 180 分鐘至結束之間、開始時間最近者；沒有對應班別仍記錄，status 為 unscheduled。時區固定為臺灣（UTC+8）。遲到、早退於讀取時依打卡當下對應的班別計算：上班晚於班別開始（寬限 0 分鐘，以分鐘為單位）為遲到，下班早於班別結束為早退。班表來源為工作區最新排班結果（尚未區分草稿與發布，待 SHIFT-S030）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendancePunchWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已記錄；回傳該組上下班與班表比對結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、帳號未明確連結員工或員工已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "打卡順序不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "種類或時間不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance/me": {
+      "get": {
+        "summary": "查詢本人打卡狀態與紀錄",
+        "description": "state 為 working（已上班未下班）或 idle。next_shift 為尚未結束的最近一個班別，可為 null。items 為臺灣日期 from～to（含，預設最近 14 天，最多 62 天）內的上班紀錄，新到舊。時區固定為臺灣（UTC+8）。遲到、早退於讀取時依打卡當下對應的班別計算：上班晚於班別開始（寬限 0 分鐘，以分鐘為單位）為遲到，下班早於班別結束為早退。班表來源為工作區最新排班結果（尚未區分草稿與發布，待 SHIFT-S030）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "description": "起日，預設為 to 往前 13 天",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "description": "迄日，預設為臺灣今天",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceMeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、帳號未明確連結員工或員工已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期格式或範圍不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance": {
+      "get": {
+        "summary": "管理者查詢單日出勤與班表比對",
+        "description": "僅排班管理者。列出當日班表上每位員工一列（尚未開始為 upcoming、已開始沒打卡為 no_punch），加上當日未排班卻打卡者（unscheduled）。時區固定為臺灣（UTC+8）。遲到、早退於讀取時依打卡當下對應的班別計算：上班晚於班別開始（寬限 0 分鐘，以分鐘為單位）為遲到，下班早於班別結束為早退。班表來源為工作區最新排班結果（尚未區分草稿與發布，待 SHIFT-S030）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "description": "臺灣日期，預設今天",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDailyResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3110,6 +3362,298 @@
           },
           "open": {
             "type": "boolean"
+          }
+        }
+      },
+      "AttendancePunchWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "client_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AttendanceShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "type",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AttendanceRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "status",
+          "shift",
+          "in_at",
+          "out_at",
+          "late_minutes",
+          "early_leave_minutes",
+          "arrived_early_minutes",
+          "worked_minutes",
+          "offline"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "上班打卡編號；no_punch／upcoming 為 null"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "late",
+              "early_leave",
+              "late_and_early_leave",
+              "in_progress",
+              "missing_out",
+              "unscheduled",
+              "no_punch",
+              "upcoming"
+            ]
+          },
+          "shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceShift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "out_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "early_leave_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrived_early_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worked_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "是否為離線補傳（打卡時間與伺服器收到時間差超過 5 分鐘）"
+          }
+        }
+      },
+      "AttendanceMeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "state",
+          "next_shift",
+          "items"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "working"
+            ]
+          },
+          "next_shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceShift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRecord"
+            }
+          }
+        }
+      },
+      "AttendanceDailyRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "status",
+          "shift",
+          "in_at",
+          "out_at",
+          "late_minutes",
+          "early_leave_minutes",
+          "arrived_early_minutes",
+          "worked_minutes",
+          "offline",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "上班打卡編號；no_punch／upcoming 為 null"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "late",
+              "early_leave",
+              "late_and_early_leave",
+              "in_progress",
+              "missing_out",
+              "unscheduled",
+              "no_punch",
+              "upcoming"
+            ]
+          },
+          "shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceShift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "out_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "early_leave_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrived_early_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worked_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "是否為離線補傳（打卡時間與伺服器收到時間差超過 5 分鐘）"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AttendanceDailyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "items"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceDailyRecord"
+            }
           }
         }
       }

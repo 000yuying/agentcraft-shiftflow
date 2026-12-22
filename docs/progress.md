@@ -206,3 +206,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
+
+## SHIFT-S022 後端員工打卡（2026-12-22）
+
+新增 `POST /api/attendance/punch`、`GET /api/attendance/me`、`GET /api/attendance`（管理者單日比對）：員工上下班打卡並與班表比對遲到早退，支援離線補傳時間；新增 `punches` 表並納入示範重置。新測試 21 項通過；全套後端 166 passed、1 failed（`test_ui_and_local_vue_available`，因工作樹缺 `frontend/node_modules`，與本任務無關）；兩項規範檢查通過。班表來源尚未區分草稿與發布，待 SHIFT-S030；遲到寬限等 9 項待決定。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S022.md)。
