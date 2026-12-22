@@ -46,7 +46,7 @@ def install(app, frontend):
     @app.middleware('http')
     async def protect(request: Request, call_next):
         path = request.url.path
-        protected = path == '/' or path.startswith('/api/availability') or (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) or path in ('/api/auth/me', '/api/auth/logout')
+        protected = path == '/' or path.startswith('/api/availability') or path.startswith('/api/leave-rules') or (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) or path in ('/api/auth/me', '/api/auth/logout')
         user = None
         if protected:
             user = await run_in_threadpool(auth.session, request.cookies.get(auth.COOKIE, ''))

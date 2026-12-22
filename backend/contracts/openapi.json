@@ -1765,6 +1765,187 @@
           }
         }
       }
+    },
+    "/api/leave-rules": {
+      "get": {
+        "summary": "取得假別規則與特休年資級距",
+        "description": "法定最低標準與法條出處，登入即可查詢。status 為 pending 的假別代表現行條文與設計稿不一致或修正尚未施行，待人工決定。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRules"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leave-rules/annual-leave": {
+      "get": {
+        "summary": "manager 查詢全部員工的特休",
+        "description": "週年制特休（勞動基準法第38條第1項、施行細則第5條與第24條第2項第1款）。年資自 hired_on 當日起算，「滿 N 個月」依民法第121條第2項：最後之月無相當日時於次月 1 日取得。statutory_days 為全時勞工法定日數；part_time_ratio_required 為 true 時（兼職／工讀）須再依工時比例計算，比例基準尚待決定，本 API 不計算。曆年制、已休與剩餘日數尚未提供。status：missing_hire_date 未填到職日、not_yet_hired 基準日早於到職日、not_eligible 未滿 6 個月、eligible 已取得特休。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "計算基準日（YYYY-MM-DD，1900～2199 年）；省略時為臺北時間今天。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualLeaveList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢日期格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leave-rules/annual-leave/{code}": {
+      "get": {
+        "summary": "manager 查詢單一員工的特休",
+        "description": "週年制特休（勞動基準法第38條第1項、施行細則第5條與第24條第2項第1款）。年資自 hired_on 當日起算，「滿 N 個月」依民法第121條第2項：最後之月無相當日時於次月 1 日取得。statutory_days 為全時勞工法定日數；part_time_ratio_required 為 true 時（兼職／工讀）須再依工時比例計算，比例基準尚待決定，本 API 不計算。曆年制、已休與剩餘日數尚未提供。status：missing_hire_date 未填到職日、not_yet_hired 基準日早於到職日、not_eligible 未滿 6 個月、eligible 已取得特休。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "計算基準日（YYYY-MM-DD，1900～2199 年）；省略時為臺北時間今天。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualLeave"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢日期格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3110,6 +3291,309 @@
           },
           "open": {
             "type": "boolean"
+          }
+        }
+      },
+      "LeaveRuleSource": {
+        "type": "object",
+        "required": [
+          "law",
+          "article",
+          "url"
+        ],
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "article": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "LeaveKind": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "allowance",
+          "pay",
+          "sources",
+          "status",
+          "note"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "annual",
+              "sick",
+              "personal",
+              "marriage",
+              "bereavement",
+              "official",
+              "occupational",
+              "menstrual",
+              "family_care",
+              "maternity",
+              "paternity"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "allowance": {
+            "type": "string"
+          },
+          "pay": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveRuleSource"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "pending"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "LeaveRules": {
+        "type": "object",
+        "required": [
+          "kinds",
+          "annual_leave_steps",
+          "annual_leave_max_days",
+          "method",
+          "notes"
+        ],
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveKind"
+            }
+          },
+          "annual_leave_steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "months",
+                "clause",
+                "days"
+              ],
+              "properties": {
+                "months": {
+                  "type": "integer"
+                },
+                "clause": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "annual_leave_max_days": {
+            "type": "integer"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "anniversary"
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AnnualLeave": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "employment_type",
+          "active",
+          "hired_on",
+          "on",
+          "method",
+          "part_time_ratio_required",
+          "status",
+          "seniority",
+          "statutory_days",
+          "legal_basis",
+          "period_start",
+          "period_end",
+          "next"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "employment_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "hired_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "on": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "anniversary"
+            ]
+          },
+          "part_time_ratio_required": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "missing_hire_date",
+              "not_yet_hired",
+              "not_eligible",
+              "eligible"
+            ]
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "years",
+                  "months",
+                  "total_months"
+                ],
+                "properties": {
+                  "years": {
+                    "type": "integer"
+                  },
+                  "months": {
+                    "type": "integer"
+                  },
+                  "total_months": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statutory_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "全時勞工依勞動基準法第38條的法定日數"
+          },
+          "legal_basis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "period_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "period_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "本期特休最後一天（含），即到期日"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "reached_on",
+                  "days"
+                ],
+                "properties": {
+                  "reached_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "days": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AnnualLeaveList": {
+        "type": "object",
+        "required": [
+          "on",
+          "method",
+          "items",
+          "total"
+        ],
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "anniversary"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnualLeave"
+            }
+          },
+          "total": {
+            "type": "integer"
           }
         }
       }

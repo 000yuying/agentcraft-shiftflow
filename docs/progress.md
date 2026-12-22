@@ -206,3 +206,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
+
+## SHIFT-S058 勞基法假別與特休年資計算後端（2026-12-22）
+
+新增唯讀 API：`GET /api/leave-rules`（假別法定標準與法條出處）、`GET /api/leave-rules/annual-leave` 與 `/{code}`（manager 查詢週年制特休）。依勞基法第 38 條、施行細則第 5 條與第 24 條、民法第 121 條計算年資、法定日數、本期起訖與下一次加給；不新增資料表與依賴。設計稿婚假 8 天與現行 14 日（2026-10-01 施行）不同，產假／陪產假修正尚未施行，標為待決定；曆年制、部分工時比例、已休／剩餘未實作。後端 175 passed、1 項既有失敗（工作樹缺 frontend/node_modules）；規範檢查與 gitleaks 通過。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S058.md)。
