@@ -35,6 +35,9 @@ def database():
         CREATE INDEX IF NOT EXISTS leave_requests_code_date ON leave_requests (code, date);
         CREATE TABLE IF NOT EXISTS leave_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL REFERENCES leave_requests(id), filename TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL, result TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS publications (id INTEGER PRIMARY KEY AUTOINCREMENT, week_start TEXT NOT NULL, version INTEGER NOT NULL CHECK(version>0), revision TEXT NOT NULL, snapshot TEXT NOT NULL, published_at TEXT NOT NULL, actor TEXT NOT NULL, UNIQUE(week_start,version));
+        CREATE TABLE IF NOT EXISTS publication_recipients (id INTEGER PRIMARY KEY AUTOINCREMENT, publication_id INTEGER NOT NULL, code TEXT NOT NULL, username TEXT, status TEXT NOT NULL CHECK(status IN ('recorded','unavailable')), read_at TEXT, UNIQUE(publication_id,code));
+        CREATE INDEX IF NOT EXISTS publication_inbox ON publication_recipients(username,code,id);
         ''')
         yield connection
         connection.commit()
