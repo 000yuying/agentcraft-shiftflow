@@ -51,7 +51,7 @@ async function api(path, body, method = "POST") {
   ).catch(() => {
     throw Error("連線中斷，請檢查網路後重試。");
   });
-  if (response.status === 401) location.replace("/login");
+  if (response.status === 401) { location.replace("/login"); throw Error("登入已過期，請重新登入。"); }
   const value = await response.json().catch(() => {
     throw Error("伺服器暫時無法回應，請稍後再試。");
   });
@@ -227,7 +227,7 @@ const availabilityPage = {
       <p v-if="!loading&&!failure&&!week" class="muted" role="status">目前沒有開放報班的週，請等待店長開放。</p>
       <template v-if="loading||failure||week">
         <p v-if="week" class="muted">{{week.slice(5).replace('-', '/')}} – {{days.at(-1)?.date.slice(5).replace('-', '/')}}<template v-if="record?.deadline"> · {{deadlineLabel}}</template></p>
-        <p v-if="loading" role="status">正在載入報班…</p>
+        <div v-if="loading" class="state-skeleton" role="status" aria-busy="true"><div v-for="n in 3" class="skeleton-person" aria-hidden="true"><i></i><i></i></div><p>正在載入報班…</p></div>
         <div v-if="failure" role="alert"><p>{{failure}}</p><button @click="load" :disabled="loading||saving||dirty">重新載入</button><p v-if="dirty" class="muted">已保留勾選，可再次送出。</p></div>
         <template v-if="record">
           <p v-if="!record.deadline" role="status">尚未設定截止時間，本週尚未開放報班。</p>
@@ -496,6 +496,11 @@ const workspaceApp = {
     addEventListener("hashchange", route);
     const storedStatus = ref(""),
       online = ref(globalThis.navigator?.onLine !== false),
+      connectionMessage = ref(""),
+      reconnecting = ref(false),
+      connectionFailed = ref(false),
+      lastSync = ref(null),
+      refreshState = ref(""),
       loading = ref(false),
       loaded = ref(false),
       legacy = ref(null);
@@ -520,6 +525,7 @@ const workspaceApp = {
             if (matches.length === 1) worker.code = matches[0].code;
           }
         } finally { hydrating = false; }
+        lastSync.value = new Date().toLocaleTimeString("zh-TW", {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
         return saved;
       },
       (value) => {
@@ -527,13 +533,132 @@ const workspaceApp = {
       },
     );
     // 恢復連線後補送尚未保存的工作資料。
+    const RETRY_MS = 5000;
+    let retryTimer, onlineAgain = false, drops = 0;
     addEventListener("offline", () => {
+      clearTimeout(retryTimer);
+      drops++;
       online.value = false;
+      connectionMessage.value = "";
+      connectionFailed.value = false;
+      refreshState.value = "";
     });
-    addEventListener("online", async () => {
-      online.value = true;
-      if (manager && loaded.value && saver.dirty()) await saver.flush();
+    // 有任何只存在本頁的內容時，不自動用伺服器資料覆蓋。
+    function blocksRefresh() {
+      return saver.dirty() || staffDirty.value || availabilityDirty.value ||
+        !!manual.value.length || !!leaves.value.length || !!typeForm.value || !!leaveForm.value;
+    }
+    const canonical = (value) => JSON.stringify(value, (key, item) =>
+      item && typeof item === "object" && !Array.isArray(item)
+        ? Object.fromEntries(Object.entries(item).sort(([x], [y]) => x.localeCompare(y)))
+        : item);
+    // 重新讀取班表；讀取期間若出現新的未儲存內容就放棄套用。
+    async function refreshSchedule(force = false) {
+      const saved = await api("/api/workspace?identity=code");
+      if (!force && blocksRefresh()) return "kept";
+      const next = saved.workspace ?? workspace.value;
+      const changed = canonical([next, saved.result ?? null]) !== canonical([workspace.value, result.value ?? null]);
+      if (changed) {
+        loading.value = true;
+        try {
+          workspace.value = next;
+          result.value = saved.result ?? null;
+        } finally { loading.value = false; }
+      }
+      lastSync.value = new Date().toLocaleTimeString("zh-TW", {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+      return changed ? "updated" : "current";
+    }
+    async function reconnect(quiet) {
+      if (reconnecting.value) return;
+      clearTimeout(retryTimer);
+      reconnecting.value = true;
+      // 自動重試不改動提示文字，避免螢幕閱讀器每隔幾秒重播。
+      if (quiet !== true) {
+        connectionMessage.value = '正在確認連線…';
+        connectionFailed.value = false;
+      }
+      const attempt = drops;
+      try {
+        await api('/api/auth/me');
+        // 確認途中又斷線時，不把較早送出的回應當成已連線。
+        if (attempt !== drops) throw Error('連線又中斷了');
+        online.value = true;
+        if (manager && loaded.value && saver.dirty()) {
+          if (!(await saver.flush())) throw Error('工作資料尚未儲存，請重試儲存。');
+        }
+        if (!loaded.value) {
+          await loadWorkspace();
+          if (!loaded.value) throw Error('工作資料尚未載入，請重試。');
+          refreshState.value = "current";
+        } else if (blocksRefresh()) refreshState.value = "kept";
+        else refreshState.value = await refreshSchedule().catch(() => "failed");
+        connectionFailed.value = false;
+        connectionMessage.value = '已重新連線';
+      } catch (e) {
+        connectionFailed.value = true;
+        connectionMessage.value = '尚未完成重新連線：' + e.message;
+      } finally { reconnecting.value = false; }
+      // 重連途中又收到 online 事件時再試一次；仍連不上伺服器則隔幾秒重試。
+      if (onlineAgain) {
+        onlineAgain = false;
+        return reconnect();
+      }
+      if (!online.value && globalThis.navigator?.onLine !== false)
+        retryTimer = setTimeout(() => reconnect(true), RETRY_MS);
+    }
+    addEventListener("online", () => {
+      if (reconnecting.value) onlineAgain = true;
+      else return reconnect();
     });
+    const connectionRestored = computed(() =>
+      online.value && !connectionFailed.value && !reconnecting.value);
+    const connectionTitle = computed(() => {
+      if (!online.value)
+        return lastSync.value ? `目前離線｜顯示 ${lastSync.value} 的資料` : "目前離線";
+      if (reconnecting.value) return "正在確認連線…";
+      return connectionFailed.value ? connectionMessage.value : "已重新連線";
+    });
+    // 依實際未儲存的內容組合提示，沒有就不提。
+    const connectionDetail = computed(() => {
+      const offline = !online.value, parts = [];
+      if (offline && connectionFailed.value) parts.push(connectionMessage.value);
+      if (connectionRestored.value) {
+        if (refreshState.value === "updated") parts.push("班表有更新，已顯示最新內容");
+        if (refreshState.value === "failed") parts.push("最新班表讀取失敗，畫面可能不是最新資料");
+        if (refreshState.value === "kept") parts.push("保留本頁內容，班表尚未重新讀取");
+      }
+      const unsaved = [];
+      if (manager && loaded.value && storedStatus.value && storedStatus.value !== "已儲存")
+        unsaved.push(offline ? "班表修改尚未儲存，恢復連線後會自動儲存" : "班表修改尚未儲存");
+      if (staffDirty.value)
+        unsaved.push(`員工資料尚未送出，${offline ? "恢復連線後" : ""}請按「儲存」`);
+      if (availabilityDirty.value)
+        unsaved.push(`報班尚未送出，${offline ? "恢復連線後" : ""}請到「可上班時段」送出`);
+      if (typeForm.value) unsaved.push("班別表單尚未儲存");
+      if (manual.value.length || leaves.value.length) unsaved.push("暫排與請假只留在本頁");
+      if (unsaved.length) parts.push(...unsaved, "請勿關閉或重新整理本頁");
+      return parts.join("；");
+    });
+    const canReload = computed(() =>
+      connectionRestored.value && ["kept", "failed"].includes(refreshState.value));
+    async function reloadLatest() {
+      if (reconnecting.value) return;
+      if ((manual.value.length || typeForm.value || leaveForm.value) &&
+        !confirm("重新載入班表會清除暫排與填到一半的表單，確定嗎？")) return;
+      reconnecting.value = true;
+      try {
+        if (saver.dirty() && !(await saver.flush())) throw Error("工作資料尚未儲存");
+        typeForm.value = null;
+        leaveForm.value = null;
+        refreshState.value = await refreshSchedule(true);
+      } catch { refreshState.value = "failed"; }
+      finally { reconnecting.value = false; }
+    }
+    function dismissConnection() {
+      connectionMessage.value = "";
+      refreshState.value = "";
+      document.querySelector("#main")?.focus?.();
+    }
     const step = computed(() => workspaceStep(workspace.value));
     const completelyEmpty = computed(
       () =>
@@ -566,6 +691,7 @@ const workspaceApp = {
           } catch {}
         }
         loaded.value = true;
+        lastSync.value = new Date().toLocaleTimeString("zh-TW", {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
         storedStatus.value = "已儲存";
         error.value = "";
       } catch {
@@ -1043,7 +1169,8 @@ const workspaceApp = {
       demo,
       solve,
       saveStatus,
-      online,
+      online, connectionMessage, reconnecting, connectionFailed, reconnect, lastSync,
+      connectionRestored, connectionTitle, connectionDetail, canReload, reloadLatest, dismissConnection,
       loading,
       retrySave,
       loaded,
@@ -1063,10 +1190,13 @@ const workspaceApp = {
   },
 };
 workspaceApp.components.AvailabilityPage = availabilityPage;
+const initialLoading = document.querySelector("#initial-loading");
+const loadingMarkup = initialLoading?.innerHTML ?? "";
+initialLoading?.remove?.();
 if (identityResponse?.ok) {
   const root = createApp({
     template:
-      '<Suspense><Workspace /><template #fallback><p role="status">正在載入工作資料…</p></template></Suspense>',
+      '<Suspense><Workspace /><template #fallback>' + loadingMarkup + '</template></Suspense>',
   });
   root.component("Workspace", workspaceApp);
   root.mount("#app");

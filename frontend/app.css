@@ -1093,3 +1093,50 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
 .availability-page button:focus-visible { outline: var(--ac-focus) solid var(--ac-focus-color); outline-offset: var(--ac-focus); }
 
 @media (max-width: 1023px) { .availability-page { padding-bottom: var(--ac-space-100); } }
+
+/* SHIFT-S066：共通狀態，沿用深淺色設計變數。 */
+.state-skeleton { padding:var(--ac-s6); color:var(--ac-muted); background:var(--ac-surface); border-radius:var(--ac-s4); }
+#initial-loading .sidebar .skeleton-bar { flex:none; height:44px; }
+.skeleton-bar { display:block; height:28px; border-radius:var(--ac-r2); background:var(--ac-track); }
+.skeleton-title { width:240px; max-width:100%; }
+.skeleton-action { width:120px; height:44px; }
+.skeleton-menu { display:none; width:88px; height:44px; }
+/* app.js 沒有載入成功時不需要任何腳本，15 秒後顯示重新載入。 */
+.loading-timeout { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--ac-s3); visibility:hidden; animation:loading-reveal 0s linear 15s forwards; }
+.loading-timeout a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; }
+@keyframes loading-reveal { to { visibility:visible; } }
+.skeleton-grid { display:grid; gap:var(--ac-s3); }
+.skeleton-grid>div { display:grid; grid-template-columns:1.5fr repeat(7,1fr); gap:var(--ac-s3); }
+.skeleton-grid i,.skeleton-person i { display:block; min-height:42px; border-radius:var(--ac-r2); background:var(--ac-track); animation:state-pulse 1.6s ease-in-out infinite; }
+.state-skeleton p { text-align:center; font-size:14px; margin-top:var(--ac-s6); }
+.skeleton-person { display:grid; grid-template-columns:44px 1fr; gap:var(--ac-s3); margin:var(--ac-s4) 0; }
+.connection-state { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ac-s2) var(--ac-s3); padding:var(--ac-s2) var(--ac-s3) var(--ac-s2) var(--ac-s4); margin-bottom:var(--ac-s4); border-radius:var(--ac-s3); background:var(--ac-amber-bg); color:var(--ac-amber); }
+.connection-text { flex:1 1 200px; min-width:0; }
+.connection-text b,.connection-text span { display:block; }
+.connection-text span { font-size:13px; }
+.connection-state button { min-height:44px; min-width:64px; margin-left:auto; background:transparent; color:inherit; border:1px solid currentColor; }
+.connection-state button.connection-action { margin-left:0; background:var(--ac-amber); border-color:var(--ac-amber); color:var(--ac-amber-bg); }
+.connection-state button[aria-disabled=true] { opacity:var(--ac-disabled); cursor:progress; }
+.connection-state.connection-restored { background:var(--ac-success-bg); color:var(--ac-success); }
+.connection-state.connection-restored button.connection-action { background:var(--ac-success); border-color:var(--ac-success); color:var(--ac-success-bg); }
+.state-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--ac-s4); min-height:280px; text-align:center; padding:var(--ac-s6); }
+.state-empty>svg { padding:var(--ac-s4); box-sizing:content-box; border-radius:var(--ac-s6); background:var(--ac-track); color:var(--ac-brand-text); }
+.state-empty h3,.state-empty p { margin:0; }
+.state-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--ac-s3); }
+.state-actions>* { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; }
+.state-empty small { color:var(--ac-muted); }
+@keyframes state-pulse { 0%,100% { opacity:.55; } 50% { opacity:1; } }
+@media (prefers-reduced-motion:reduce) {
+  .state-skeleton * { animation:none!important; }
+  #initial-loading .loading-timeout { animation:loading-reveal 0s linear 15s forwards!important; }
+}
+@media (max-width:639px) {
+  .skeleton-menu { display:block; }
+  .skeleton-action { width:100%; }
+  .state-skeleton { padding:var(--ac-s6); }
+  .skeleton-grid>div { grid-template-columns:44px 1fr; min-height:64px; }
+  .skeleton-grid i:nth-child(n+3) { display:none; }
+  .state-empty { min-height:320px; padding:var(--ac-s6) var(--ac-s4); }
+  .state-actions { flex-direction:column; align-self:stretch; }
+  .state-actions>* { width:100%; min-height:52px; }
+}
