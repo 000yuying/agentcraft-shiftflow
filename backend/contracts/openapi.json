@@ -1733,6 +1733,672 @@
         }
       }
     },
+    "/api/publications/{week_start}/draft": {
+      "get": {
+        "summary": "管理者取得發布候選與內容修訂值",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "明確七日區間第一日，沿用報班契約，不強制星期一。"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "workspace",
+                "saved"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色不足、未連結本人員工或 CSRF／同來源不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到紀錄",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
+      }
+    },
+    "/api/publications/{week_start}": {
+      "get": {
+        "summary": "管理者查詢發布版本及系統內收件紀錄",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "明確七日區間第一日，沿用報班契約，不強制星期一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色不足、未連結本人員工或 CSRF／同來源不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到紀錄",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
+      },
+      "post": {
+        "summary": "管理者發布不可變班表快照並建立系統內通知",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "明確七日區間第一日，沿用報班契約，不強制星期一。"
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Publication"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色不足、未連結本人員工或 CSRF／同來源不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到紀錄",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "無可行班表、違反既有排班限制、員工識別不完整、草稿或發布版本已變更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入超過 128 KiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一來源每分鐘超過 60 次寫入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "距離可重試的秒數"
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishWrite"
+              }
+            }
+          }
+        },
+        "description": "僅 manager 可發布；驗證系統既有排班限制，通過即可正式發布。未檢查工時、休息、勞動法規、請假與假日，回應 limitations 明示範圍。提交 source、revision、expected_version；草稿或版號衝突及違反既有限制回 409。相同請求或內容重送不新增版本／通知。通知班表 workers 全員（含零班者），啟用且連結有效帳號者 recorded，其餘 unavailable；僅系統內、不補發、不撤回。員工由 mine 查本人最新發布版；既有草稿 API 權限未變。"
+      }
+    },
+    "/api/publications/{week_start}/versions/{version}": {
+      "get": {
+        "summary": "管理者查閱指定不可變版本",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "明確七日區間第一日，沿用報班契約，不強制星期一。"
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Publication"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色不足、未連結本人員工或 CSRF／同來源不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到紀錄",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "summary": "明確連結員工查詢本人系統內通知，不包含班表快照",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色不足、未連結本人員工或 CSRF／同來源不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到紀錄",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/{notification_id}/read": {
+      "put": {
+        "summary": "本人明確確認收到通知；保留首次確認時間",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InAppNotification"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色不足、未連結本人員工或 CSRF／同來源不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到紀錄",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一來源每分鐘超過 60 次寫入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "距離可重試的秒數"
+              }
+            }
+          }
+        },
+        "description": "無請求內容。僅本人通知可操作；確認表示收到通知，不表示已閱讀班表、同意工時或簽署。查詢通知不自動確認。"
+      }
+    },
+    "/api/publications/{week_start}/mine": {
+      "get": {
+        "summary": "查詢本人指定週最新發布班表",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "明確七日區間第一日，沿用報班契約，不強制星期一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；發布及確認收到可重送",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnPublication"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "員工未連結或連結／員工尚未啟用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定週未發布或最新版不含本人",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "需啟用且明確連結的員工帳號。僅回本人班次及班別定義，不回其他員工、需求人數、完整快照或收件狀態；零班者回空 shifts。指定週尚未發布或最新版不含本人回 404，不回退舊版。沒有歷史或撤回端點。",
+        "operationId": "getOwnPublication"
+      }
+    },
     "/api/availability/windows/current": {
       "get": {
         "summary": "查詢目前開放報班的目標週",
@@ -3121,6 +3787,398 @@
             "items": {
               "$ref": "#/components/schemas/AvailabilityEntry"
             }
+          }
+        }
+      },
+      "PublishWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "enum": [
+              "workspace",
+              "saved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
+          "expected_version": {
+            "minimum": 0,
+            "title": "Expected Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "revision",
+          "expected_version"
+        ],
+        "title": "PublishWrite",
+        "type": "object"
+      },
+      "PublicationSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "payload",
+          "result",
+          "types",
+          "workers"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "workspace",
+              "saved"
+            ],
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ScheduleRequest"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ScheduleResult"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 69
+                },
+                "time": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "color": {
+                  "enum": [
+                    "early",
+                    "mid",
+                    "late",
+                    "amber",
+                    "rose"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "time",
+                "color"
+              ]
+            },
+            "maxItems": 14,
+            "uniqueItems": true
+          },
+          "workers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "name"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PublicationRecipient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "status",
+          "read_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "unavailable"
+            ],
+            "description": "recorded 只表示系統內通知紀錄已建立，非外部送達；unavailable 表示發布當下員工／帳號無法收件。read_at 僅表示本人確認收到通知。"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Publication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "version",
+          "revision",
+          "published_at",
+          "published_by",
+          "snapshot",
+          "recipients",
+          "limitations"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "revision": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "published_by": {
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/PublicationSnapshot"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicationRecipient"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PublicationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Publication"
+            }
+          }
+        }
+      },
+      "PublicationDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "latest_version",
+          "revision",
+          "snapshot",
+          "limitations"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "latest_version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/PublicationSnapshot"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "InAppNotification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "week_start",
+          "version",
+          "published_at",
+          "read_at",
+          "title",
+          "channel"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "const": "班表已發布",
+            "type": "string"
+          },
+          "channel": {
+            "const": "in_app",
+            "type": "string"
+          }
+        }
+      },
+      "NotificationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InAppNotification"
+            }
+          }
+        }
+      },
+      "OwnPublication": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "version",
+          "published_at",
+          "limitations",
+          "code",
+          "shifts",
+          "types"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "code": {
+            "type": "string"
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "date"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 69
+                },
+                "time": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "color": {
+                  "enum": [
+                    "early",
+                    "mid",
+                    "late",
+                    "amber",
+                    "rose"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "time",
+                "color"
+              ]
+            },
+            "maxItems": 14,
+            "uniqueItems": true
           }
         }
       },
