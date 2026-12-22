@@ -1,5 +1,7 @@
 # ShiftFlow 後端初始化
 
+> 下方 SHIFT-S003 區塊為歷史紀錄。現行登入、SQLite 工作區與班表保存方式以根目錄 README 及程式為準；不再是免登入、只存在 localStorage 的流程。PostgreSQL 用於初始化／就緒檢查，業務資料沿用 SQLite。SHIFT-S030 的發布版本與系統內通知契約見 [任務紀錄](../docs/ai/SHIFT-S030.md)；發布檢查範圍尚待本人確認，正式發布目前回 409，沒有外部通知服務。
+
 本機啟動先複製 `.env.example` 為 `.env`、修改 `APP_PORT`，啟用既有 venv 後執行 `python scripts/serve.py`。無檔案預設 8110，程序環境優先；完整方式見根目錄 README 的 SHIFT-S006 段落。
 
 提供程式存活及 PostgreSQL 就緒檢查，供開發者在開始排班功能前確認環境。需 Python 3.12 與 PostgreSQL；資料庫必須為本專案的開發資料庫。
