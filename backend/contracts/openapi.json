@@ -1765,6 +1765,151 @@
           }
         }
       }
+    },
+    "/api/reports/hours": {
+      "get": {
+        "summary": "manager 查詢目前班表的工時彙總",
+        "description": "班表來源為目前保存的單一工作區與其求解結果；僅 feasible 結果列入，其他狀態回傳零工時。班別時段僅支援「HH:MM–HH:MM」或「HH:MM-HH:MM」，結束早於開始視為跨日並整段計入開始日；自由文字時段無法換算，minutes 為 null 並計入 unparsed_shift_count，complete 為 false。不含加班、休息日、國定假日、夜間、休息時間扣除、月薪換算、勞健保與所得稅，見 excluded。每人 exceeds_weekly_hours_limit 只與員工資料的 weekly_hours_limit 比較，未設定或含無法解析的班而無法判斷時為 null。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/pay-estimate": {
+      "post": {
+        "summary": "manager 以指定時薪估算目前班表的基本薪資",
+        "description": "班表來源為目前保存的單一工作區與其求解結果；僅 feasible 結果列入，其他狀態回傳零工時。班別時段僅支援「HH:MM–HH:MM」或「HH:MM-HH:MM」，結束早於開始視為跨日並整段計入開始日；自由文字時段無法換算，minutes 為 null 並計入 unparsed_shift_count，complete 為 false。不含加班、休息日、國定假日、夜間、休息時間扣除、月薪換算、勞健保與所得稅，見 excluded。時薪由請求提供、不保存；base_pay = scheduled_minutes × 時薪 ÷ 60，四捨五入至小數 2 位，total_base_pay 為各人四捨五入後加總。未提供時薪或含無法解析班別者 base_pay 為 null。時薪上限 100000 只為阻擋明顯錯誤輸入，不檢查基本工資。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayEstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayEstimateResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限、來源或 CSRF 不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "時薪格式錯誤或員工編號不在目前班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3110,6 +3255,356 @@
           },
           "open": {
             "type": "boolean"
+          }
+        }
+      },
+      "HoursReportShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "shift",
+          "minutes"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "shift": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "無法解析的自由文字時段為 null"
+          }
+        }
+      },
+      "HoursReportItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "employment_type",
+          "active",
+          "shift_count",
+          "scheduled_minutes",
+          "unparsed_shift_count",
+          "weekly_hours_limit",
+          "exceeds_weekly_hours_limit",
+          "shifts"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^E-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "employment_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "正職",
+              "兼職",
+              "工讀",
+              null
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "shift_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scheduled_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分鐘數"
+          },
+          "unparsed_shift_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "weekly_hours_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 168
+          },
+          "exceeds_weekly_hours_limit": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoursReportShift"
+            }
+          }
+        }
+      },
+      "HoursReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "schedule_status",
+          "shift_types",
+          "items",
+          "totals",
+          "complete",
+          "excluded"
+        ],
+        "properties": {
+          "week_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "week_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "schedule_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "feasible",
+              "infeasible",
+              "unknown",
+              null
+            ]
+          },
+          "shift_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "time",
+                "minutes"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoursReportItem"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "worker_count",
+              "shift_count",
+              "scheduled_minutes",
+              "unparsed_shift_count"
+            ],
+            "properties": {
+              "worker_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "shift_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scheduled_minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "分鐘數"
+              },
+              "unparsed_shift_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "本預估尚未計算、待本人決定的規則清單"
+          }
+        }
+      },
+      "PayEstimateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hourly_rates"
+        ],
+        "properties": {
+          "hourly_rates": {
+            "type": "object",
+            "maxProperties": 100,
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^E-[0-9]{3,6}$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "description": "員工編號對應每小時新臺幣整數金額；可只提供部分員工"
+          }
+        }
+      },
+      "PayEstimateItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "scheduled_minutes",
+          "unparsed_shift_count",
+          "hourly_rate",
+          "base_pay"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^E-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scheduled_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分鐘數"
+          },
+          "unparsed_shift_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hourly_rate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "base_pay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          }
+        }
+      },
+      "PayEstimateResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "schedule_status",
+          "items",
+          "total_base_pay",
+          "missing_rates",
+          "complete",
+          "excluded"
+        ],
+        "properties": {
+          "week_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "week_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "schedule_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "feasible",
+              "infeasible",
+              "unknown",
+              null
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayEstimateItem"
+            }
+          },
+          "total_base_pay": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "missing_rates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^E-[0-9]{3,6}$"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "本預估尚未計算、待本人決定的規則清單"
           }
         }
       }
