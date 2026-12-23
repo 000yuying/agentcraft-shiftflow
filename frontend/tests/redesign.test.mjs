@@ -590,16 +590,20 @@ test("載入失敗時四頁與兩種角色只呈現單一失敗卡，重試期�
 test("離線初值與事件更新提示，恢復連線只在保存成功後顯示已儲存", async () => {
   const { state: s, render, listeners, calls } = await loadApp("manager", false, { online: false });
   assert.equal(s.saveStatus.value, "目前離線");
-  assert.match(await render(), /目前離線。修改尚未儲存到伺服器/);
+  // 沒有任何修改時不宣稱有未儲存內容。
+  assert.match(await render(), /目前離線/);
+  assert.doesNotMatch(await render(), /尚未儲存|請勿關閉/);
   s.workspace.value.workers[0].max = 4;
   assert.equal(s.saveStatus.value, "離線，尚未儲存");
+  assert.match(await render(), /班表修改尚未儲存，恢復連線後會自動儲存/);
   await s.retrySave();
   assert.equal(calls.filter((c) => c.options?.method === "PUT").length, 0);
   let finish;
-  globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+  globalThis.fetch = async (path) => path === "/api/auth/me" ? {ok:true,json:async()=>({})} : new Promise((resolve) => { finish = resolve; });
   const reconnect = listeners.online[0]();
+  while (!finish) await new Promise(resolve => setImmediate(resolve));
   assert.equal(s.saveStatus.value, "儲存中…");
-  assert.doesNotMatch(await render(), /目前離線。/);
+  assert.doesNotMatch(await render(), /目前離線/);
   finish({ ok: false, json: async () => ({}) });
   await reconnect;
   assert.equal(s.saveStatus.value, "儲存失敗，重試");
@@ -610,7 +614,7 @@ test("離線初值與事件更新提示，恢復連線只在保存成功後顯�
   assert.equal(s.saveStatus.value, "目前離線");
   assert.doesNotMatch(await render(), /✓ 已儲存/);
   const viewer = await loadApp("viewer", false, { online: false });
-  assert.match(await viewer.render(), /目前離線，畫面可能不是最新資料。/);
+  assert.match(await viewer.render(), /目前離線｜顯示 .*\d{2}:\d{2} 的資料/);
   await viewer.listeners.online[0]();
   assert.doesNotMatch(await viewer.render(), /目前離線/);
 });
@@ -627,4 +631,434 @@ test("404 頁沿用品牌、絕對資產路徑、外觀偏好與指定導覽文�
   const css = (await readFile(new URL("../app.css", import.meta.url), "utf8")).split("/* 不存在的頁面")[1];
   assert.match(css, /min-height:44px; min-width:44px/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgba?\(/i);
+});
+
+
+test("重新連線失敗不宣稱同步，保留頁面編輯；成功不覆蓋暫排", async () => {
+  const {state:s, listeners, render} = await loadApp("manager", false, {online:false});
+  s.manual.value = [{shift_id:"local",worker_id:"local"}];
+  globalThis.fetch = async () => {throw Error("離線");};
+  await listeners.online[0]();
+  assert.equal(s.online.value,false);
+  assert.match(s.connectionMessage.value,/尚未完成重新連線/);
+  assert.equal(s.manual.value.length,1);
+  globalThis.fetch = async () => ({ok:true,json:async()=>({})});
+  await s.reconnect();
+  assert.equal(s.online.value,true);
+  assert.equal(s.manual.value.length,1);
+  assert.match(await render(),/暫排與請假只留在本頁/);
+});
+
+test("重新連線拒絕過期登入且阻擋重複請求", async () => {
+  const {state:s} = await loadApp();
+  let finish, calls=0;
+  globalThis.fetch = () => {calls++;return new Promise(resolve=>finish=resolve);};
+  const first=s.reconnect();
+  await s.reconnect();
+  assert.equal(calls,1);
+  finish({status:401,ok:false,json:async()=>({})});
+  await first;
+  assert.match(s.connectionMessage.value,/登入已過期/);
+  assert.equal(s.reconnecting.value,false);
+});
+
+
+test("載入骨架保留版面並提供狀態語意，空班表不承諾缺少的服務", async () => {
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const skeleton=html.split('<div id="initial-loading">')[1].split('<template id="staff-template">')[0].replace(/<\/div>\s*$/,'');
+  // 兩段載入共用同一外框（側欄、頂列、內容），且程式載入失敗時有不靠腳本的重新載入。
+  for (const part of [/class="shell"/,/class="sidebar"/,/<header/,/<main>/,/class="loading-timeout"[^]*href="">重新載入/]) assert.match(skeleton,part);
+  const output=await renderToString(createSSRApp({template:skeleton}));
+  assert.match(output,/role="status" aria-busy="true"/);
+  assert.match(output,/aria-hidden="true"/);
+  assert.match(output,/正在載入班表與工作資料/);
+  for(const role of ['manager','viewer']) {
+    const {state:s,render}=await loadApp(role);
+    s.result.value=null;
+    assert.ok(s.lastSync.value);
+    const content=await render();
+    if(role==='viewer') {
+      assert.doesNotMatch(content,/複製上週班表/);
+      assert.match(content,/class="button-link primary" href="#availability">填寫可上班時段/);
+      assert.match(content,/先告訴店長你哪些時段可以上班/);
+    } else {
+      const empty=content.split('state-empty')[1];
+      assert.match(empty,/class="primary"[^>]*>產生班表/);
+      assert.match(empty,/disabled>複製上週班表/);
+      assert.match(empty,/複製上週班表尚未開放/);
+    }
+  }
+});
+
+// 依路徑回應的假伺服器；auth 失敗次數與班表內容可調整。
+function fakeServer(role, initial) {
+  const server = {workspace: initial, result: null, authFailures: 0, puts: [], gets: 0};
+  globalThis.fetch = async (path, options) => {
+    if (path === "/api/auth/me") {
+      if (server.authFailures-- > 0) throw Error("連不上");
+      return {ok: true, json: async () => ({role, csrf: "test"})};
+    }
+    if (options?.method === "PUT") server.puts.push(JSON.parse(options.body));
+    else server.gets++;
+    return {ok: true, json: async () => ({workspace: structuredClone(server.workspace), result: server.result})};
+  };
+  return server;
+}
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
+
+test("網路恢復後第一個請求失敗，會自動重試並補存，不需手動操作", async (t) => {
+  const {state: s, listeners} = await loadApp();
+  t.mock.timers.enable({apis: ["setTimeout"]});
+  const server = fakeServer("manager", JSON.parse(JSON.stringify(s.workspace.value)));
+  listeners.offline[0]();
+  s.workspace.value.workers[0].max = 4;
+  server.authFailures = 1;
+  await listeners.online[0]();
+  assert.equal(s.online.value, false);
+  assert.equal(server.puts.length, 0);
+  t.mock.timers.tick(5000);
+  await settle();
+  assert.equal(s.online.value, true);
+  assert.equal(server.puts.length, 1);
+  assert.equal(server.puts[0].workspace.workers[0].max, 4);
+  assert.equal(s.saveStatus.value, "已儲存");
+});
+
+test("重連途中再次收到 online 事件，結束後會再試一次", async () => {
+  const {state: s, listeners} = await loadApp();
+  let auth = 0, fail;
+  globalThis.fetch = (path) => {
+    if (path === "/api/auth/me" && ++auth === 1) return new Promise((_, reject) => { fail = reject; });
+    return Promise.resolve({ok: true, json: async () => ({workspace: JSON.parse(JSON.stringify(s.workspace.value)), result: null})});
+  };
+  listeners.offline[0]();
+  const first = listeners.online[0]();
+  listeners.online[0]();
+  fail(Error("連不上"));
+  await first;
+  assert.equal(auth, 2);
+  assert.equal(s.online.value, true);
+});
+
+test("重連後沒有未儲存內容會重新讀取班表，成功提示不留離線說明", async () => {
+  for (const role of ["viewer", "manager"]) {
+    const {state: s, listeners, render} = await loadApp(role);
+    const next = JSON.parse(JSON.stringify(s.workspace.value));
+    next.workers[0].name = "更新後員工";
+    const server = fakeServer(role, next);
+    listeners.offline[0]();
+    await listeners.online[0]();
+    assert.equal(s.workspace.value.workers[0].name, "更新後員工");
+    assert.equal(server.puts.length, 0);
+    const html = await render();
+    assert.match(html, /已重新連線/);
+    assert.match(html, /班表有更新/);
+    assert.doesNotMatch(html, /尚未儲存|尚未送出|請勿關閉|重新連線<\/button>|重新載入最新班表/);
+    assert.match(html, />關閉<\/button>/);
+    s.dismissConnection();
+    assert.doesNotMatch(await render(), /connection-state/);
+  }
+});
+
+test("有暫排或未送出草稿時不覆蓋，點名未送出內容並可手動重新載入", async () => {
+  const {state: s, listeners, render} = await loadApp();
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  const server = fakeServer("manager", next);
+  s.manual.value = [{shift_id: "local", worker_id: "local"}];
+  s.staffDirty.value = true;
+  s.availabilityDirty.value = true;
+  listeners.offline[0]();
+  let html = await render();
+  assert.match(html, /員工資料尚未送出，恢復連線後請按「儲存」/);
+  assert.match(html, /報班尚未送出/);
+  await listeners.online[0]();
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+  assert.equal(server.gets, 0);
+  assert.equal(s.manual.value.length, 1);
+  html = await render();
+  assert.match(html, /員工資料尚未送出，請按「儲存」/);
+  assert.match(html, /重新載入最新班表/);
+  globalThis.confirm = () => false;
+  await s.reloadLatest();
+  assert.equal(s.manual.value.length, 1);
+  globalThis.confirm = () => true;
+  await s.reloadLatest();
+  assert.equal(s.workspace.value.workers[0].name, "更新後員工");
+  assert.equal(s.manual.value.length, 0);
+  assert.equal(server.puts.length, 0);
+});
+
+test("重連按鈕以 aria-disabled 保留焦點，不使用停用屬性", async () => {
+  const {state: s, render} = await loadApp("manager", false, {online: false});
+  s.reconnecting.value = true;
+  const button = (await render()).match(/<button class="connection-action"[^>]*>/)[0];
+  assert.match(button, /aria-disabled="true"/);
+  assert.doesNotMatch(button, / disabled/);
+});
+
+test("確認連線途中又斷線，較晚的回應不宣稱已重新連線", async () => {
+  const {state: s, listeners} = await loadApp();
+  let finish;
+  globalThis.fetch = () => new Promise((resolve) => { finish = resolve; });
+  const pending = s.reconnect();
+  listeners.offline[0]();
+  finish({ok: true, json: async () => ({})});
+  await pending;
+  assert.equal(s.online.value, false);
+  assert.match(s.connectionMessage.value, /尚未完成重新連線/);
+  listeners.offline[0](); // 停止每 5 秒的自動重試，避免計時器讓測試程序無法結束
+});
+
+// 讓「重新載入最新班表」停在等待伺服器回應，回傳放行函式。
+async function pendingReload(role = "manager") {
+  const app = await loadApp(role);
+  const {state: s, listeners} = app;
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  const server = fakeServer(role, next);
+  s.manual.value = [{shift_id: "舊暫排", worker_id: "舊"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  assert.equal(s.canReload.value, true);
+  const respond = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    // 回應內容在送出當下就決定，之後才送達。
+    const response = await respond(path, options);
+    if (!options?.method) await gate;
+    return response;
+  };
+  let asked = 0;
+  globalThis.confirm = () => { asked++; return true; };
+  const done = s.reloadLatest();
+  await settle();
+  assert.equal(asked, 1);
+  return {...app, s, server, finish: async () => { release(); await done; }, asked: () => asked};
+}
+
+test("等待最新班表期間的新編輯不被覆蓋，並提示保留本頁", async () => {
+  const {s, render, finish} = await pendingReload();
+  s.workspace.value.workers[0].max = 3;
+  await finish();
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+  assert.equal(s.workspace.value.workers[0].max, 3);
+  assert.equal(s.reconnecting.value, false);
+  const html = await render();
+  assert.match(html, /讀取期間有新的修改，已保留本頁內容/);
+  assert.match(html, /重新載入最新班表/);
+});
+
+test("等待期間編輯已自動儲存完成，較早的回應仍不可覆蓋", async () => {
+  const {s, server, finish} = await pendingReload();
+  s.workspace.value.workers[0].max = 3;
+  assert.equal(await s.retrySave(), true);
+  assert.equal(server.puts.length, 1);
+  await finish();
+  assert.equal(s.workspace.value.workers[0].max, 3);
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+});
+
+test("等待期間新增的暫排、請假與表單都保留，再次載入要重新確認", async () => {
+  for (const change of [
+    (s) => s.manual.value.push({shift_id: "新暫排", worker_id: "新"}),
+    (s) => { s.leaves.value = [{worker_id: "新", date: "2026-12-07", kind: "特休", status: "pending"}]; },
+    (s) => { s.typeForm.value = {name: "新班別", start: "07:00", end: "15:00", color: "amber"}; },
+  ]) {
+    const {s, finish, asked} = await pendingReload();
+    change(s);
+    const local = JSON.stringify([s.manual.value, s.leaves.value, s.typeForm.value]);
+    await finish();
+    assert.equal(JSON.stringify([s.manual.value, s.leaves.value, s.typeForm.value]), local);
+    assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+    // 先前的確認不沿用；再次確認後才會清除。
+    globalThis.confirm = () => false;
+    await s.reloadLatest();
+    assert.equal(JSON.stringify([s.manual.value, s.leaves.value, s.typeForm.value]), local);
+    let again = 0;
+    globalThis.confirm = () => { again++; return true; };
+    await s.reloadLatest();
+    assert.equal(asked(), 1);
+    assert.equal(again, 1);
+    assert.equal(s.workspace.value.workers[0].name, "更新後員工");
+    assert.equal(s.manual.value.length, 0);
+    assert.equal(s.typeForm.value, null);
+  }
+});
+
+test("等待期間沒有新的修改，確認後照常套用並清除暫排", async () => {
+  const {s, finish} = await pendingReload();
+  await finish();
+  assert.equal(s.workspace.value.workers[0].name, "更新後員工");
+  assert.equal(s.manual.value.length, 0);
+  assert.match(s.connectionDetail.value, /班表有更新/);
+});
+
+test("自動重新讀取期間的編輯即使已儲存，也不被較早的回應覆蓋", async () => {
+  const {state: s, listeners} = await loadApp();
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  fakeServer("manager", next);
+  const respond = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    const response = await respond(path, options);
+    if (path.startsWith("/api/workspace") && !options?.method) await gate;
+    return response;
+  };
+  listeners.offline[0]();
+  const pending = listeners.online[0]();
+  await settle();
+  s.workspace.value.workers[0].max = 3;
+  assert.equal(await s.retrySave(), true);
+  release();
+  await pending;
+  assert.equal(s.workspace.value.workers[0].max, 3);
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+});
+
+test("重新載入前補存期間的新修改也不在確認範圍；讀取失敗時保留表單", async () => {
+  const {state: s, listeners} = await loadApp();
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  fakeServer("manager", next);
+  s.manual.value = [{shift_id: "舊暫排", worker_id: "舊"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  const respond = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    if (options?.method === "PUT") await gate;
+    return respond(path, options);
+  };
+  s.workspace.value.workers[0].max = 3;
+  const pending = s.reloadLatest();
+  await settle();
+  s.manual.value = [{shift_id: "新暫排", worker_id: "新"}];
+  release();
+  await pending;
+  assert.equal(s.manual.value.length, 1);
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+  s.typeForm.value = {name: "填到一半", time: "", color: "amber"};
+  globalThis.fetch = async () => { throw Error("離線"); };
+  try { await s.reloadLatest(); } finally { globalThis.fetch = respond; }
+  assert.equal(s.typeForm.value.name, "填到一半");
+  assert.match(s.connectionDetail.value, /最新班表讀取失敗/);
+});
+
+test("伺服器資料沒有變更時，確認重新載入仍清除暫排；取消、失敗或期間又改暫排則保留", async () => {
+  const {state: s, listeners, render} = await loadApp();
+  const server = fakeServer("manager", JSON.parse(JSON.stringify(s.workspace.value)));
+  server.result = JSON.parse(JSON.stringify(s.result.value));
+  const respond = globalThis.fetch;
+  s.manual.value = [{shift_id: "暫排", worker_id: "甲"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  assert.equal(s.canReload.value, true);
+
+  globalThis.confirm = () => false;
+  await s.reloadLatest();
+  assert.equal(s.manual.value.length, 1);
+
+  globalThis.confirm = () => true;
+  globalThis.fetch = async () => { throw Error("離線"); };
+  try { await s.reloadLatest(); } finally { globalThis.fetch = respond; }
+  assert.equal(s.manual.value.length, 1);
+  assert.equal(s.canReload.value, true);
+
+  const pending = s.reloadLatest();
+  s.manual.value.push({shift_id: "新暫排", worker_id: "乙"});
+  await pending;
+  assert.equal(s.manual.value.length, 2);
+  assert.equal(s.canReload.value, true);
+
+  await s.reloadLatest();
+  assert.equal(s.manual.value.length, 0);
+  assert.equal(s.canReload.value, false);
+  assert.equal(server.puts.length, 0);
+  assert.doesNotMatch(await render(), /暫排與請假只留在本頁/);
+});
+
+test("重新載入班表途中斷線又恢復，不論成功、失敗或保留本頁，結束後都會重新連線一次", async () => {
+  for (const outcome of ["成功", "失敗", "保留本頁"]) {
+    const {state: s, listeners} = await loadApp();
+    const next = JSON.parse(JSON.stringify(s.workspace.value));
+    next.workers[0].name = "更新後員工";
+    const fake = fakeServer("manager", next);
+    s.manual.value = [{shift_id: "暫排", worker_id: "甲"}];
+    listeners.offline[0]();
+    await listeners.online[0]();
+    assert.equal(s.canReload.value, true, outcome);
+    const respond = globalThis.fetch;
+    let auth = 0, reads = 0, release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    globalThis.fetch = async (path, options) => {
+      if (path === "/api/auth/me") auth++;
+      else if (!options?.method && ++reads === 1) {
+        await gate;
+        if (outcome === "失敗") throw Error("連線中斷");
+      }
+      return respond(path, options);
+    };
+    globalThis.confirm = () => true;
+    const pending = s.reloadLatest();
+    await settle();
+    listeners.offline[0]();
+    listeners.online[0]();
+    listeners.online[0]();
+    assert.equal(auth, 0, outcome);
+    if (outcome === "保留本頁") s.manual.value.push({shift_id: "新暫排", worker_id: "乙"});
+    release();
+    await pending;
+    await settle();
+    assert.equal(s.online.value, true, outcome);
+    assert.equal(s.reconnecting.value, false, outcome);
+    assert.equal(auth, 1, `${outcome}：排隊的恢復事件只處理一次`);
+    assert.equal(s.manual.value.length, {成功: 0, 失敗: 1, 保留本頁: 2}[outcome], outcome);
+    // 恢復後的修改可以照常自動儲存。
+    s.workspace.value.workers[0].max = 3;
+    assert.equal(await s.retrySave(), true, outcome);
+    assert.equal(s.saveStatus.value, "已儲存", outcome);
+    assert.ok(fake.puts.some((put) => put.workspace.workers[0].max === 3), outcome);
+  }
+});
+
+test("重新載入途中恢復後又斷線，不在離線時重試；取消確認時恢復事件照常處理", async () => {
+  const {state: s, listeners} = await loadApp();
+  fakeServer("manager", JSON.parse(JSON.stringify(s.workspace.value)));
+  s.manual.value = [{shift_id: "暫排", worker_id: "甲"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  const respond = globalThis.fetch;
+  let auth = 0, release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    if (path === "/api/auth/me") auth++;
+    else await gate;
+    return respond(path, options);
+  };
+  globalThis.confirm = () => false;
+  await s.reloadLatest();
+  assert.equal(auth, 0);
+  listeners.offline[0]();
+  await listeners.online[0]();
+  assert.equal(auth, 1);
+  assert.equal(s.online.value, true);
+
+  globalThis.confirm = () => true;
+  const pending = s.reloadLatest();
+  await settle();
+  listeners.offline[0]();
+  listeners.online[0]();
+  listeners.offline[0]();
+  release();
+  await pending;
+  assert.equal(auth, 1);
+  assert.equal(s.online.value, false);
+  await listeners.online[0]();
+  assert.equal(auth, 2);
+  assert.equal(s.online.value, true);
 });

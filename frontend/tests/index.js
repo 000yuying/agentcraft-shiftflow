@@ -14,3 +14,5 @@ import "./ui.test.mjs";
 import "./assets.test.mjs";
 
 import "./availability.test.mjs";
+
+import "./error-pages.test.mjs";
