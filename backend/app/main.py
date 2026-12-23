@@ -197,3 +197,6 @@ install_availability(app)
 
 from .publications_http import install as install_publications
 install_publications(app)
+
+from .reports_http import install as install_reports
+install_reports(app)

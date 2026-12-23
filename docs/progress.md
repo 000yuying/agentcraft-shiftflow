@@ -216,3 +216,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S069 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
+
+## SHIFT-S032 工時與薪資預估報表後端（2026-12-22）
+
+新增 `GET /api/reports/hours`（目前保存週班表的每人班次與排定分鐘數）與 `POST /api/reports/pay-estimate`（請求帶入時薪 × 排定工時的基本薪資，時薪不保存），限 manager，沿用登入、同來源、CSRF 與寫入限流；OpenAPI 只新增。班別時段只解析 `HH:MM–HH:MM`（與前端 `shiftHours()` 同規則並實測比對），自由文字回報無法解析、不猜時數。加班、休息日、國定假日、夜間、休息扣除、月薪換算與取整均未計算，列為待本人決定。無新增資料表、套件或遷移。後端全套 181 passed、1 failed（本工作樹未安裝 `frontend/node_modules`，與本次無關）；新測試 36 項通過；兩項規範檢查通過。未 commit、push；Portal 全域進度待派工者同步。詳見 [任務紀錄](ai/SHIFT-S032.md)。
