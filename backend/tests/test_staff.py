@@ -279,3 +279,44 @@ def test_removed_same_name_does_not_break_code_identity(active):
     legacy = client.get('/api/schedules/latest').json()
     assert [w['id'] for w in legacy['payload']['workers']] == ['測試員工']
     assert legacy['result']['assignments'][0]['worker_ids'] == ['測試員工']
+
+
+@pytest.mark.parametrize('names,current', [
+    # 審查案例：已移出 E-001 的相容姓名與目前 E-003 的本名相同。
+    (['小王', '小王', '小王（E-001）', '小王（E-001）'], ['E-002', 'E-003']),
+    # 目前員工編號較小：反向對照原本會被後面的已移出者覆蓋。
+    (['小王（E-003）', '小王', '小王', '小王（E-003）'], ['E-001', 'E-002']),
+    # 本名剛好是他人編號，或退回編號後仍與目前員工的本名相同。
+    (['小王', '小王（E-001）', 'E-001', '小王', '小王（E-001）'], ['E-002', 'E-003']),
+    (['小王', 'E-001', 'E-001（已移出）', '小王（E-001）', '小王', '小王（E-001）'], ['E-002', 'E-003', 'E-004']),
+    (['甲', 'E-001', '乙'], ['E-001', 'E-003']),
+])
+def test_merged_aliases_unique_and_reversible(names, current):
+    from app import staff
+    from app.workspace import Workspace
+    client = signed()
+    seed(client)
+    base = client.get('/api/staff/E-001').json()
+    assert client.put('/api/staff/E-001', json={**base, 'name': names[0]}).status_code == 200
+    for name in names[1:]:
+        assert client.post('/api/staff', json={**base, 'code': None, 'name': name}).status_code == 201
+    data = client.get('/api/workspace?identity=code').json()['workspace']
+    data['workers'] = [w for w in data['workers'] if w['code'] in current]
+    assert client.put('/api/workspace?identity=code', json={'workspace': data}).status_code == 200
+    shown = {w['name'] for w in client.get('/api/workspace').json()['workspace']['workers']}
+    with auth.database() as db:
+        mapping = staff.current_aliases(db)
+    assert len(mapping) == len(names) == len(set(mapping.values()))
+    # 目前員工沿用工作區畫面上的姓名；已移出者讓位，也不冒用他人編號。
+    assert {mapping[code] for code in current} == shown
+    assert all(mapping[code] not in mapping or mapping[code] == code for code in mapping if code not in current)
+    # 每位目前員工以畫面姓名送出，都要排到自己的編號，存檔後再讀回同一個姓名。
+    legacy = client.get('/api/workspace').json()['workspace']
+    payload = Workspace.model_validate(legacy).payload()
+    for code in current:
+        label = mapping[code]
+        one = {**payload, 'workers': [w for w in payload['workers'] if w['id'] == label]}
+        solved = client.post('/api/schedules/solve?identity=code', json=one).json()
+        assert {i for a in solved['assignments'] for i in a['worker_ids']} == {code}
+        assert client.post('/api/schedules/save', json=one).status_code == 200
+        assert [w['id'] for w in client.get('/api/schedules/latest').json()['payload']['workers']] == [label]

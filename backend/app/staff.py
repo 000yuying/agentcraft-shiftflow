@@ -95,11 +95,21 @@ def aliases(workers):
 
 
 def current_aliases(db):
-    """呼叫前須先 migrate。目前工作區員工沿用畫面上的相容姓名，不受已移出者同名影響。"""
-    mapping = aliases(records(db))
+    """呼叫前須先 migrate。目前工作區員工沿用畫面上的相容姓名；已移出者撞名時讓位，全體保持唯一。"""
     row = db.execute('SELECT data FROM workspace WHERE id=1').fetchone()
-    if row:
-        mapping.update(aliases(json.loads(row['data'])['workers']))
+    mapping = aliases(json.loads(row['data'])['workers']) if row else {}
+    everyone = aliases(records(db))
+    used = set(mapping.values())
+    for code, label in everyone.items():
+        if code in mapping:
+            continue
+        # 與已用姓名或他人編號相同時退回自己的編號；連編號都被當成本名時再加註。
+        if label in used or (label != code and label in everyone):
+            label = code
+        while label in used:
+            label += '（已移出）'
+        mapping[code] = label
+        used.add(label)
     return mapping
 
 
