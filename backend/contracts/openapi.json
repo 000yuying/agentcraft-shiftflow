@@ -2475,6 +2475,67 @@
         }
       }
     },
+    "/api/reports/hours/export": {
+      "get": {
+        "summary": "manager 匯出目前班表的工時表（CSV）",
+        "description": "UTF-8（含 BOM）、逗號分隔、CRLF 換行的 CSV，Excel 可直接開啟；不是 .xlsx。期間固定為目前保存班表的一週，資料與 GET /api/reports/hours 相同（目前讀取工作區草稿班表，不是已發布版本）。帶任何查詢參數回 422。以 = + - @、Tab、換行（含全形符號）開頭的文字欄前置單引號，避免公式注入。欄位：員工編號、姓名、僱用類型、在職、週起日、週迄日、班表狀態、班次數、排定分鐘數、排定時數（分鐘數換算，小數 2 位）、無法換算班次數、工時完整、每週工時上限、超過每週上限。沒有員工時只有標題列。不含任何薪資欄位。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV 檔案",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment；檔名只含固定文字與週起迄日（filename 與 UTF-8 filename*）",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "帶有查詢參數",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reports/pay-estimate": {
       "post": {
         "summary": "manager 以指定時薪估算目前班表的基本薪資",
@@ -2547,6 +2608,116 @@
           },
           "422": {
             "description": "時薪格式錯誤或員工編號不在目前班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/pay-estimate/export": {
+      "post": {
+        "summary": "manager 匯出含預估基本薪資的工時表（CSV）",
+        "description": "UTF-8（含 BOM）、逗號分隔、CRLF 換行的 CSV，Excel 可直接開啟；不是 .xlsx。期間固定為目前保存班表的一週，資料與 GET /api/reports/hours 相同（目前讀取工作區草稿班表，不是已發布版本）。帶任何查詢參數回 422。以 = + - @、Tab、換行（含全形符號）開頭的文字欄前置單引號，避免公式注入。欄位：員工編號、姓名、僱用類型、在職、週起日、週迄日、班表狀態、班次數、排定分鐘數、排定時數（分鐘數換算，小數 2 位）、無法換算班次數、工時完整、每週工時上限、超過每週上限、時薪、預估基本薪資（未含加班等加給）。時薪由請求提供、不保存；金額與 POST /api/reports/pay-estimate 相同，未提供時薪或含無法換算班別者金額空白。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayEstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "CSV 檔案",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment；檔名只含固定文字與週起迄日（filename 與 UTF-8 filename*）",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限、來源或 CSRF 不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "時薪格式錯誤、員工編號不在目前班表或帶有查詢參數",
             "content": {
               "application/json": {
                 "schema": {
