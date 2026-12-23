@@ -200,3 +200,5 @@ install_publications(app)
 
 from .rest_rules_http import install as install_rest_rules
 install_rest_rules(app)
+from .rest_interval_http import install as install_rest_interval
+install_rest_interval(app)

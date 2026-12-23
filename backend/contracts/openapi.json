@@ -2474,6 +2474,58 @@
           }
         }
       }
+    },
+    "/api/schedules/rest-interval-check": {
+      "get": {
+        "summary": "檢查兩班間隔是否不足 11 小時（僅排班管理者，唯讀、只警示）",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "檢查結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestIntervalReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "不是排班管理者",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "尚未建立工作區或尚無可行班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4397,6 +4449,289 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RestCheckWorker"
+            }
+          }
+        }
+      },
+      "RestIntervalShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "type",
+          "time",
+          "week",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "week": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "current"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "description": "門市當地時間 YYYY-MM-DDTHH:MM，不含時區。"
+          },
+          "end": {
+            "type": "string",
+            "description": "門市當地時間 YYYY-MM-DDTHH:MM，不含時區。"
+          }
+        }
+      },
+      "RestIntervalUncheckedShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "type",
+          "time",
+          "week",
+          "reason"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "week": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "current"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RestIntervalViolation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "previous",
+          "next",
+          "rest_minutes",
+          "shortfall_minutes",
+          "overlap"
+        ],
+        "properties": {
+          "previous": {
+            "$ref": "#/components/schemas/RestIntervalShift"
+          },
+          "next": {
+            "$ref": "#/components/schemas/RestIntervalShift"
+          },
+          "rest_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 659,
+            "description": "實際間隔分鐘；兩班重疊時為 0。"
+          },
+          "shortfall_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 660
+          },
+          "overlap": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RestIntervalItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "level",
+          "min_rest_minutes",
+          "violations",
+          "unchecked_shifts"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "incomplete",
+              "warn"
+            ]
+          },
+          "min_rest_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "本週已檢查班次中最短的間隔分鐘；沒有可比較的兩班時為 null。"
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestIntervalViolation"
+            }
+          },
+          "unchecked_shifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestIntervalUncheckedShift"
+            }
+          }
+        }
+      },
+      "RestIntervalReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "required_minutes",
+          "status",
+          "can_publish",
+          "counts",
+          "previous_week",
+          "unchecked_ranges",
+          "limitations",
+          "items"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "required_minutes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "incomplete",
+              "warn"
+            ],
+            "description": "warn：有間隔不足；incomplete：有班別無法檢查；ok 僅代表已檢查範圍內未發現，另看 unchecked_ranges。"
+          },
+          "can_publish": {
+            "type": "boolean",
+            "const": true,
+            "description": "本檢查只警示，不擋發布。"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ok",
+              "incomplete",
+              "warn"
+            ],
+            "properties": {
+              "ok": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "incomplete": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "warn": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "previous_week": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "week_start",
+              "version",
+              "status"
+            ],
+            "properties": {
+              "week_start": {
+                "type": "string",
+                "format": "date"
+              },
+              "version": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "checked",
+                  "partial",
+                  "not_checked"
+                ]
+              }
+            }
+          },
+          "unchecked_ranges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "boundary",
+                "reason"
+              ],
+              "properties": {
+                "boundary": {
+                  "type": "string",
+                  "enum": [
+                    "previous",
+                    "next"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestIntervalItem"
             }
           }
         }

@@ -229,3 +229,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 
 新增唯讀 `GET /api/schedules/rest-check`，依已保存班表計算每位在職員工目標週內連續上班天數（6 天提醒、7 天擋發布），OpenAPI 與契約測試同步，新檔 `rest_rules.py`／`rest_rules_http.py`，無新資料表。不跨週累計（無上週資料）。新增測試與契約測試通過；全套僅 1 項因本工作樹缺 frontend/node_modules 而失敗。未 commit、push；Portal 全域索引待派工者同步。詳見 [任務紀錄](ai/SHIFT-S044.md)。
 
+## SHIFT-S046：兩班間隔不足 11 小時警示（後端，2026-12-23）
+
+新增唯讀 `GET /api/schedules/rest-interval-check`（僅排班管理者），依班別起訖時間列出間隔不足 11 小時的員工、兩班與缺少分鐘數；含跨日班與上一週發布版交界，無法解析的班別與未檢查範圍明確標示。只警示、不擋發布。全套 196 項通過。未 commit、push；是否擋發布待本人決定；Portal 全域索引待派工者同步。詳見 [任務紀錄](ai/SHIFT-S046.md)。
+

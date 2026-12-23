@@ -176,6 +176,8 @@ SHIFT-S030 已提供班表版本、正式發布及系統內通知後端，尚未
 
 已啟用且明確連結員工的帳號，可用 `GET /api/publications/{week_start}/mine` 讀指定週最新發布版的本人班次，不能透過此端點讀他人班次或歷史版。**既有 `/api/workspace` 與 `/api/schedules/latest` 仍允許 viewer 讀共用草稿／最新產生班表**；依本人指示僅回報、未收緊，因此整個系統尚未達到員工資料全面隔離。API、驗證及限制見 [SHIFT-S030](docs/ai/SHIFT-S030.md)。
 
+排班管理者可用 `GET /api/schedules/rest-interval-check` 查詢兩班間隔不足 11 小時的班次（只警示、不擋發布，未處理法規例外，請人工確認）。規則與限制見 [SHIFT-S046](docs/ai/SHIFT-S046.md)。
+
 ---
 
 ### 7. 公開示範模式（部署用）
