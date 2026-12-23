@@ -128,6 +128,38 @@ def test_schedule_metrics_only_for_designated_store(world):
     assert store_cli.main(['schedule-store', '不存在']) == 1
 
 
+def test_zero_max_shifts_is_not_available(world):
+    """每週最多班數為 0 的員工，求解器不會排入，草稿與發布版都不算可排人力。"""
+    manager, person, other = world
+    command('grant-hq', 'manager')
+    command('schedule-store', '甲店')
+    data = manager.get('/api/workspace?identity=code').json()['workspace']
+    shift = '2026-12-08_' + data['types'][0]['name']
+
+    def save(limits, demand=1):
+        data['demand'] = {shift: demand}
+        for worker in data['workers']:
+            worker['max'] = limits[worker['code']]
+        assert manager.put('/api/workspace?identity=code', json={'workspace': data, 'generate': True}).status_code == 200
+        return by_name(manager)['甲店']['schedule']
+
+    mine, theirs = person['code'], other['code']
+    assert save({mine: 1, theirs: 1})['days'][1]['available'] == 2
+    none = save({mine: 0, theirs: 0})
+    assert none['generated'] is False and none['days'][1]['available'] == 0
+    # 可排人數 1、需求 2：與求解器的無解結果一致。
+    short = save({mine: 0, theirs: 1}, demand=2)
+    assert short['generated'] is False and short['days'][1]['available'] == 1
+    ready = save({mine: 0, theirs: 1})
+    assert ready['generated'] is True and ready['days'][1]['available'] == 1
+    base = '/api/publications/2026-12-07'
+    draft = manager.get(base + '/draft?source=workspace').json()
+    body = {'source': 'workspace', 'revision': draft['revision'], 'expected_version': 0}
+    assert manager.post(base, json=body).status_code == 200
+    published = by_name(manager)['甲店']['schedule']
+    assert published['status'] == 'published' and published['days'][1]['available'] == 1
+
+
 def test_availability_missing_requires_window(world):
     manager, _, other = world
     command('grant-hq', 'manager')

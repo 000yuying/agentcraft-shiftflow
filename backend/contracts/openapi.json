@@ -2636,7 +2636,7 @@
           "available": {
             "type": "integer",
             "minimum": 0,
-            "description": "當日至少可排一個班別的人數。"
+            "description": "當日至少可排一個班別的人數；不含每週最多班數為 0 的員工。"
           },
           "shortage": {
             "type": [

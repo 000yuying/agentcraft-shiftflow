@@ -122,7 +122,8 @@ def schedule_overview(db, week):
         done = sum(assigned.get(i, 0) for i in ids) if generated else None
         value['days'].append({
             'date': day, 'required': required, 'assigned': done,
-            'available': sum(1 for w in payload['workers'] if ids.intersection(w['available'])),
+            # 每週最多班數為 0 者求解器不會排入，不算可排人力。
+            'available': sum(1 for w in payload['workers'] if w['max_shifts'] > 0 and ids.intersection(w['available'])),
             'shortage': None if done is None else max(0, required - done)})
     required = sum(d['required'] for d in value['days'])
     done = sum(d['assigned'] for d in value['days']) if generated else None

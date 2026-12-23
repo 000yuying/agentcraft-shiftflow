@@ -220,3 +220,7 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S034 總部多店總覽後端（2026-12-22）
 
 新增門市編號與總部授權資料表、`GET /api/stores/overview` 及 `/api/stores/{store_id}/overview`；總部授權帳號可查全部門市，管理者只能查自己的主店。現行班表只有一份，須以 `python -m app.store_cli schedule-store` 指定所屬門市。沒有 Alembic migration（head `0001`）。後端 177、前端 83 項測試通過，規範檢查通過。未做瀏覽器驗收，未 commit、push。待決定事項與限制見 [任務紀錄](ai/SHIFT-S034.md)。
+
+## SHIFT-S034 審查修正：每日可排人數（2026-12-23）
+
+每週最多班數為 0 的員工不再算進每日可排人數，與求解器一致（PR #31 審查意見，已重現）。後端 178、前端 83 項測試通過，規範檢查通過。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S034.md)。
