@@ -198,6 +198,10 @@ install_availability(app)
 from .publications_http import install as install_publications
 install_publications(app)
 
+from .leave_http import install as install_leave
+install_leave(app)
+from .attendance_http import install as install_attendance
+install_attendance(app)
 from .rest_rules_http import install as install_rest_rules
 install_rest_rules(app)
 from .rest_interval_http import install as install_rest_interval
