@@ -2895,6 +2895,1028 @@
           }
         }
       }
+    },
+    "/api/leave-requests": {
+      "post": {
+        "summary": "員工建立請假申請",
+        "description": "單日、整天或上半天／下半天；建立後狀態為 pending。同一員工同一天若已有 pending／approved 且時段重疊（整天與任何時段重疊）回 409，撤回後可重新申請。不檢查假別餘額、不要求證明、不限制過去日期（待人決定）。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已建立",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限或帳號未連結員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同日同時段已有進行中的申請",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "查詢請假申請",
+        "description": "員工只回本人；管理者回全部，可用 code 篩選。依日期新到舊、同日依編號新到舊排序。每頁最多 500 筆，以 limit 與 offset 翻頁；total 是符合條件的完整筆數，大於 offset 加本頁筆數時表示還有下一頁。翻頁期間若有新增、撤回或審核，各頁內容可能位移，請從第一頁重新讀取。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "withdrawn"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string",
+              "pattern": "^E-[0-9]{3,6}$"
+            },
+            "description": "員工編號；員工帶他人編號回 403"
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "description": "含當日"
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "description": "含當日"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "單頁筆數"
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "略過的筆數；超過總數時 items 為空陣列"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、未連結員工或查詢他人",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "篩選或分頁格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leave-requests/{request_id}": {
+      "get": {
+        "summary": "查詢單筆請假申請",
+        "description": "本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "帳號未連結員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到（含他人的申請）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "編號格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leave-requests/{request_id}/withdraw": {
+      "post": {
+        "summary": "本人撤回待審的請假申請",
+        "description": "只有 pending 可撤回，保留紀錄並改為 withdrawn；重送回相同結果、不改撤回時間。已核准或已退回回 409。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "非本人或未連結員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "狀態不允許撤回",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "編號格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leave-requests/{request_id}/attachments": {
+      "post": {
+        "summary": "本人為待審申請上傳附件（如就醫證明，可事後補）",
+        "description": "請求本體為檔案原始位元組，Content-Type 須為 image/jpeg、image/png 或 application/pdf 且檔頭相符；filename 為查詢參數（1–120 字，不含斜線、反斜線與控制字元）。單檔上限 5 MiB、每筆申請最多 5 個。附件存於資料庫，僅本人與管理者可下載。無刪除附件功能（待人決定）。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filename",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已保存，回傳更新後的申請",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "非本人或未連結員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "申請非待審或附件已達上限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "超過 5 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "類型不支援或內容與類型不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "空檔、檔名或參數不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leave-requests/{request_id}/attachments/{attachment_id}": {
+      "get": {
+        "summary": "下載附件（本人或管理者）",
+        "description": "以 Content-Disposition: attachment 與 X-Content-Type-Options: nosniff 回傳，避免被瀏覽器當網頁執行。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "檔案內容",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "帳號未連結員工",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "編號格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance/punch": {
+      "post": {
+        "summary": "本人上班／下班打卡",
+        "description": "kind 為 in（上班）或 out（下班）。本人僅依 account_username 明確連結，manager 亦不能替他人打卡。client_time（含時區，選填）供離線補傳：不可晚於伺服器時間 5 分鐘以上、不可早於 24 小時前；未提供則用伺服器時間。已上班未下班再打上班、未上班就下班回 409。上班時對應班別為開始前 180 分鐘至結束之間、開始時間最近者；沒有對應班別仍記錄，status 為 unscheduled。時區固定為臺灣（UTC+8）。遲到、早退於讀取時依打卡當下對應的班別計算：上班晚於班別開始（寬限 0 分鐘，以分鐘為單位）為遲到，下班早於班別結束為早退。班表來源為工作區最新排班結果（尚未區分草稿與發布，待 SHIFT-S030）。班別時間無法解析（例如 99:00 或自由文字）時視為不可比對，打卡照常記錄。重送保護：用戶端為每一次打卡產生一個 Idempotency-Key，重送時沿用同一個；同一員工以相同內容重送會回傳原紀錄（狀態碼同為 201，內容為該組紀錄的目前狀態），不會新增或結束其他紀錄。同一識別碼但 kind 或 client_time 不同回 409。被拒絕的請求不佔用識別碼。未帶識別碼時無法辨識重送：若下班的回應遺失、員工又再次上班，重送原下班請求會結束新的上班紀錄，因此會自動重送的用戶端都應帶上。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,128}$"
+            },
+            "description": "用戶端產生的打卡識別碼，建議使用 UUID；選填，每位員工各自獨立"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendancePunchWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已記錄，或同一識別碼重送而回傳原紀錄；內容為該組上下班與班表比對結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、帳號未明確連結員工或員工已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "打卡順序不合法，或同一識別碼的內容不同",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "種類、時間或識別碼格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance/me": {
+      "get": {
+        "summary": "查詢本人打卡狀態與紀錄",
+        "description": "state 為 working（已上班未下班）或 idle。next_shift 為尚未結束的最近一個班別，可為 null。items 為臺灣日期 from～to（含，預設最近 14 天，最多 62 天）內的上班紀錄，新到舊。時區固定為臺灣（UTC+8）。遲到、早退於讀取時依打卡當下對應的班別計算：上班晚於班別開始（寬限 0 分鐘，以分鐘為單位）為遲到，下班早於班別結束為早退。班表來源為工作區最新排班結果（尚未區分草稿與發布，待 SHIFT-S030）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "description": "起日，預設為 to 往前 13 天",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "description": "迄日，預設為臺灣今天",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceMeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有權限、帳號未明確連結員工或員工已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期格式或範圍不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attendance": {
+      "get": {
+        "summary": "管理者查詢單日出勤與班表比對",
+        "description": "僅排班管理者。列出當日班表上每位員工一列（尚未開始為 upcoming、已開始沒打卡為 no_punch），加上當日未排班卻打卡者（unscheduled）。時區固定為臺灣（UTC+8）。遲到、早退於讀取時依打卡當下對應的班別計算：上班晚於班別開始（寬限 0 分鐘，以分鐘為單位）為遲到，下班早於班別結束為早退。班表來源為工作區最新排班結果（尚未區分草稿與發布，待 SHIFT-S030）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "description": "臺灣日期，預設今天",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDailyResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "日期格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/schedules/rest-check": {
+      "get": {
+        "summary": "檢查已保存班表的七休一與連續上班天數",
+        "description": "唯讀。依目前工作區已保存的可行班表，逐位在職員工計算目標週（start 起七天）內連續有排班的天數：連續 6 天為 warn（提醒），連續 7 天為 block（違反每 7 天至少 1 天例假，can_publish 為 false）。跨日夜班算在開始日。尚無上週資料，不跨週累計；runs 的 open_start／open_end 為 true 表示該區間貼著週邊界，實際連續天數可能更長。已停用員工不列入。登入者皆可讀（含 viewer）。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestCheckResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "尚未建立工作區或尚未產生可行班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/schedules/rest-interval-check": {
+      "get": {
+        "summary": "檢查兩班間隔是否不足 11 小時（僅排班管理者，唯讀、只警示）",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "檢查結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestIntervalReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "不是排班管理者",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "尚未建立工作區或尚無可行班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3579,7 +4601,7 @@
           "types",
           "demand"
         ],
-        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。 員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。"
+        "description": "共用單一工作區；最多100位員工、14種班別、98筆當週需求，請求總長度128 KiB。可保存空白或無解資料；需求鍵須為本週 YYYY-MM-DD_班別名稱，員工班別須對應班別名稱。員工編號為固定識別，提供編號時允許同名。舊介面預設 identity=name；新介面須用 identity=code 取得編號及編號格式求解結果。新員工透過 POST /api/staff 由系統配號。舊介面的姓名比對以目前工作區員工為準，不受已移出工作區的同名員工影響。"
       },
       "WorkspaceWrite": {
         "type": "object",
@@ -5338,6 +6360,939 @@
               "type": "string"
             },
             "description": "本預估尚未計算、待本人決定的規則清單"
+          }
+        }
+      },
+      "LeaveWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "特休",
+              "事假",
+              "病假",
+              "公假",
+              "喪假"
+            ],
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "span": {
+            "default": "full",
+            "enum": [
+              "full",
+              "am",
+              "pm"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ],
+        "type": "object"
+      },
+      "LeaveAttachment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "filename",
+          "content_type",
+          "size",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "application/pdf"
+            ]
+          },
+          "size": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LeaveRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "date",
+          "span",
+          "reason",
+          "status",
+          "created_at",
+          "withdrawn_at",
+          "attachments"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "特休",
+              "事假",
+              "病假",
+              "公假",
+              "喪假"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "span": {
+            "type": "string",
+            "enum": [
+              "full",
+              "am",
+              "pm"
+            ],
+            "description": "full 整天、am 上半天、pm 下半天"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "withdrawn"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "withdrawn_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "attachments": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/LeaveAttachment"
+            }
+          }
+        }
+      },
+      "LeaveList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveRequest"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "符合條件的完整筆數，不受分頁影響"
+          }
+        }
+      },
+      "AttendancePunchWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "client_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AttendanceShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "type",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AttendanceRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "status",
+          "shift",
+          "in_at",
+          "out_at",
+          "late_minutes",
+          "early_leave_minutes",
+          "arrived_early_minutes",
+          "worked_minutes",
+          "offline"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "上班打卡編號；no_punch／upcoming 為 null"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "late",
+              "early_leave",
+              "late_and_early_leave",
+              "in_progress",
+              "missing_out",
+              "unscheduled",
+              "no_punch",
+              "upcoming"
+            ]
+          },
+          "shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceShift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "out_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "early_leave_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrived_early_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worked_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "是否為離線補傳（打卡時間與伺服器收到時間差超過 5 分鐘）"
+          }
+        }
+      },
+      "AttendanceMeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "state",
+          "next_shift",
+          "items"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "working"
+            ]
+          },
+          "next_shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceShift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRecord"
+            }
+          }
+        }
+      },
+      "AttendanceDailyRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "status",
+          "shift",
+          "in_at",
+          "out_at",
+          "late_minutes",
+          "early_leave_minutes",
+          "arrived_early_minutes",
+          "worked_minutes",
+          "offline",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "上班打卡編號；no_punch／upcoming 為 null"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "late",
+              "early_leave",
+              "late_and_early_leave",
+              "in_progress",
+              "missing_out",
+              "unscheduled",
+              "no_punch",
+              "upcoming"
+            ]
+          },
+          "shift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceShift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "in_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "out_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "early_leave_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "arrived_early_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "worked_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "offline": {
+            "type": "boolean",
+            "description": "是否為離線補傳（打卡時間與伺服器收到時間差超過 5 分鐘）"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AttendanceDailyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "items"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceDailyRecord"
+            }
+          }
+        }
+      },
+      "RestCheckDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "working",
+          "run"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "working": {
+            "type": "boolean"
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7,
+            "description": "截至當天的連續上班天數；休息日為 0。"
+          }
+        }
+      },
+      "RestCheckRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start_date",
+          "end_date",
+          "length",
+          "level",
+          "open_start",
+          "open_end"
+        ],
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "warn",
+              "block"
+            ]
+          },
+          "open_start": {
+            "type": "boolean",
+            "description": "區間從目標週第一天開始，上週可能仍連續。"
+          },
+          "open_end": {
+            "type": "boolean",
+            "description": "區間延續到目標週最後一天，下週可能仍連續。"
+          }
+        }
+      },
+      "RestCheckWorker": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "level",
+          "max_run",
+          "work_days",
+          "days",
+          "runs"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^E-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "block"
+            ]
+          },
+          "max_run": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "work_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "days": {
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/RestCheckDay"
+            }
+          },
+          "runs": {
+            "type": "array",
+            "description": "只列 warn 與 block 的連續區間。",
+            "items": {
+              "$ref": "#/components/schemas/RestCheckRun"
+            }
+          }
+        }
+      },
+      "RestCheckResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "warn_days",
+          "block_days",
+          "status",
+          "can_publish",
+          "counts",
+          "items"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "warn_days": {
+            "type": "integer",
+            "description": "連續幾天起提醒（目前 6）。"
+          },
+          "block_days": {
+            "type": "integer",
+            "description": "連續幾天起擋發布（目前 7）。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "block"
+            ],
+            "description": "全體最嚴重的等級。"
+          },
+          "can_publish": {
+            "type": "boolean",
+            "description": "沒有 block 時為 true。"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ok",
+              "warn",
+              "block"
+            ],
+            "properties": {
+              "ok": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "block": {
+                "type": "integer"
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestCheckWorker"
+            }
+          }
+        }
+      },
+      "RestIntervalShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "type",
+          "time",
+          "week",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "week": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "current"
+            ]
+          },
+          "start": {
+            "type": "string",
+            "description": "門市當地時間 YYYY-MM-DDTHH:MM，不含時區。"
+          },
+          "end": {
+            "type": "string",
+            "description": "門市當地時間 YYYY-MM-DDTHH:MM，不含時區。"
+          }
+        }
+      },
+      "RestIntervalUncheckedShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "type",
+          "time",
+          "week",
+          "reason"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "type": {
+            "type": "string"
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "week": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "current"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "RestIntervalViolation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "previous",
+          "next",
+          "rest_minutes",
+          "shortfall_minutes",
+          "overlap"
+        ],
+        "properties": {
+          "previous": {
+            "$ref": "#/components/schemas/RestIntervalShift"
+          },
+          "next": {
+            "$ref": "#/components/schemas/RestIntervalShift"
+          },
+          "rest_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 659,
+            "description": "實際間隔分鐘；兩班重疊時為 0。"
+          },
+          "shortfall_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 660
+          },
+          "overlap": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RestIntervalItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "level",
+          "min_rest_minutes",
+          "violations",
+          "unchecked_shifts"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "incomplete",
+              "warn"
+            ]
+          },
+          "min_rest_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "本週已檢查班次中最短的間隔分鐘；沒有可比較的兩班時為 null。"
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestIntervalViolation"
+            }
+          },
+          "unchecked_shifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestIntervalUncheckedShift"
+            }
+          }
+        }
+      },
+      "RestIntervalReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "required_minutes",
+          "status",
+          "can_publish",
+          "counts",
+          "previous_week",
+          "unchecked_ranges",
+          "limitations",
+          "items"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "required_minutes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "incomplete",
+              "warn"
+            ],
+            "description": "warn：有間隔不足；incomplete：有班別無法檢查；ok 僅代表已檢查範圍內未發現，另看 unchecked_ranges。"
+          },
+          "can_publish": {
+            "type": "boolean",
+            "const": true,
+            "description": "本檢查只警示，不擋發布。"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ok",
+              "incomplete",
+              "warn"
+            ],
+            "properties": {
+              "ok": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "incomplete": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "warn": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "previous_week": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "week_start",
+              "version",
+              "status"
+            ],
+            "properties": {
+              "week_start": {
+                "type": "string",
+                "format": "date"
+              },
+              "version": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "checked",
+                  "partial",
+                  "not_checked"
+                ]
+              }
+            }
+          },
+          "unchecked_ranges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "boundary",
+                "reason"
+              ],
+              "properties": {
+                "boundary": {
+                  "type": "string",
+                  "enum": [
+                    "previous",
+                    "next"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestIntervalItem"
+            }
           }
         }
       }
