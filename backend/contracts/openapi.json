@@ -2545,7 +2545,7 @@
       },
       "get": {
         "summary": "查詢請假申請",
-        "description": "員工只回本人；管理者回全部，可用 code 篩選。依日期新到舊排序，最多 500 筆。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
+        "description": "員工只回本人；管理者回全部，可用 code 篩選。依日期新到舊、同日依編號新到舊排序。每頁最多 500 筆，以 limit 與 offset 翻頁；total 是符合條件的完整筆數，大於 offset 加本頁筆數時表示還有下一頁。翻頁期間若有新增、撤回或審核，各頁內容可能位移，請從第一頁重新讀取。本人僅依 account_username 明確連結員工；管理者未連結員工時不能代送、代撤回或代補附件，只能查詢全部與下載附件。員工只看得到自己的申請，他人的申請與不存在一樣回 404。status 目前實際會出現 pending 與 withdrawn；approved、rejected 由審核工單（SHIFT-S024）使用。",
         "security": [
           {
             "localSession": []
@@ -2591,6 +2591,27 @@
               "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
             },
             "description": "含當日"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            },
+            "description": "單頁筆數"
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "description": "略過的筆數；超過總數時 items 為空陣列"
           }
         ],
         "responses": {
@@ -2625,7 +2646,7 @@
             }
           },
           "422": {
-            "description": "篩選格式不正確",
+            "description": "篩選或分頁格式不正確",
             "content": {
               "application/json": {
                 "schema": {
@@ -4980,7 +5001,9 @@
             }
           },
           "total": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0,
+            "description": "符合條件的完整筆數，不受分頁影響"
           }
         }
       }

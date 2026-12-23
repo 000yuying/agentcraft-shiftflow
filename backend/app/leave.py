@@ -9,6 +9,7 @@ SPANS = ('full', 'am', 'pm')
 ACTIVE = ('pending', 'approved')
 MAX_ATTACHMENT = 5 * 1024 * 1024
 MAX_ATTACHMENTS = 5
+MAX_PAGE = 500  # 單頁筆數上限，也是未指定 limit 時的預設值
 # 只收圖片與 PDF；以檔頭比對，不信任使用者宣稱的類型。
 SIGNATURES = {'image/jpeg': b'\xff\xd8\xff', 'image/png': b'\x89PNG\r\n\x1a\n', 'application/pdf': b'%PDF-'}
 
@@ -68,15 +69,17 @@ def create(db, code, value):
     return present(db, fetch(db, cursor.lastrowid))
 
 
-def listing(db, code=None, status=None, date_from=None, date_to=None):
+def listing(db, code=None, status=None, date_from=None, date_to=None, limit=MAX_PAGE, offset=0):
+    """一頁申請與符合條件的完整筆數；同日再依編號排序，翻頁順序固定。"""
     clauses, params = [], []
     for sql, item in (('code=?', code), ('status=?', status), ('date>=?', date_from), ('date<=?', date_to)):
         if item:
             clauses.append(sql)
             params.append(item)
     where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
-    rows = db.execute(f'SELECT * FROM leave_requests{where} ORDER BY date DESC, id DESC LIMIT 500', params).fetchall()
-    return {'items': [present(db, r) for r in rows], 'total': len(rows)}
+    rows = db.execute(f'SELECT * FROM leave_requests{where} ORDER BY date DESC, id DESC LIMIT ? OFFSET ?', (*params, limit, offset)).fetchall()
+    total = db.execute(f'SELECT count(*) FROM leave_requests{where}', params).fetchone()[0]
+    return {'items': [present(db, r) for r in rows], 'total': total}
 
 
 def withdraw(db, request_id):

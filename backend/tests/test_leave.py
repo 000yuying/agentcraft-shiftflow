@@ -251,3 +251,58 @@ def test_leave_contract_models():
     assert declared['properties']['kind']['enum'] == list(leave.KINDS)
     assert declared['properties']['span']['enum'] == list(leave.SPANS)
     assert declared['properties']['reason']['maxLength'] == 500
+
+
+def fill(rows):
+    """直接寫入大量申請；經 API 逐筆建立會先碰到寫入限流。"""
+    with auth.database() as db:
+        db.executemany('INSERT INTO leave_requests (code,kind,date,span,reason,status,created_at) VALUES (?,?,?,?,?,?,?)',
+                       [(code, '特休', day, 'full', '', status, 't') for code, day, status in rows])
+
+
+def test_listing_reports_real_total_and_pages_through_everything(clients):
+    manager, _, person = clients
+    # 同一天有多筆，排序必須再以編號決定，翻頁才不會重複或遺漏。
+    fill([(person['code'], f'2026-12-{n % 3 + 1:02d}', 'pending') for n in range(501)])
+    first = manager.get(BASE).json()
+    assert first['total'] == 501 and len(first['items']) == 500
+    rest = manager.get(BASE + '?offset=500').json()
+    assert rest['total'] == 501 and len(rest['items']) == 1
+    whole = [(i['date'], i['id']) for i in first['items'] + rest['items']]
+    assert len(set(whole)) == 501 and whole == sorted(whole, reverse=True)
+    paged = []
+    for offset in range(0, 501, 200):
+        page = manager.get(f'{BASE}?limit=200&offset={offset}').json()
+        assert page['total'] == 501
+        paged += [(i['date'], i['id']) for i in page['items']]
+    assert paged == whole
+    assert manager.get(BASE + '?offset=501').json() == {'items': [], 'total': 501}
+
+
+def test_listing_total_follows_filters_and_identity(clients, second):
+    manager, employee, person = clients
+    _, other = second
+    fill([(person['code'], f'2026-12-{n + 1:02d}', 'pending' if n % 2 else 'withdrawn') for n in range(10)])
+    fill([(other['code'], '2026-12-05', 'pending')] * 3)
+    assert manager.get(BASE + '?limit=2').json()['total'] == 13
+    page = manager.get(f"{BASE}?limit=2&status=pending&code={person['code']}&date_from=2026-12-03").json()
+    assert page['total'] == 4 and [i['date'] for i in page['items']] == ['2026-12-10', '2026-12-08']
+    # 員工的總數只算本人，不透露他人申請的筆數。
+    own = employee.get(BASE + '?limit=2').json()
+    assert own['total'] == 10 and {i['code'] for i in own['items']} == {person['code']}
+
+
+@pytest.mark.parametrize('query', ['limit=0', 'limit=501', 'limit=-1', 'limit=x', 'offset=-1', 'offset=x', 'offset=' + '9' * 30])
+def test_listing_rejects_invalid_paging(clients, query):
+    manager, _, _ = clients
+    assert manager.get(BASE + '?' + query).status_code == 422
+
+
+def test_listing_contract_paging():
+    spec = json.loads(Path('contracts/openapi.json').read_text())
+    declared = {p['name']: p['schema'] for p in spec['paths'][BASE]['get']['parameters']}
+    actual = {p['name']: p['schema'] for p in app.openapi()['paths'][BASE]['get']['parameters']}
+    assert set(declared) == set(actual)
+    assert declared['limit'] == {'type': 'integer', 'minimum': 1, 'maximum': leave.MAX_PAGE, 'default': leave.MAX_PAGE}
+    for name in ('limit', 'offset'):
+        assert declared[name] == {k: v for k, v in actual[name].items() if k != 'title'}

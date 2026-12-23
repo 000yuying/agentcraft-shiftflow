@@ -220,3 +220,5 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S020 後端：員工報假（2026-12-22）
 
 新增 `/api/leave-requests` 一組 API：員工建立（單日、五種假別、整天／上下半天、說明）、查詢、本人撤回待審申請，以及附件上傳與下載（JPEG／PNG／PDF，檔頭驗證，5 MiB、每筆 5 個）；管理者可查全部與下載，不能代操作。新增 `leave_requests`、`leave_attachments` 兩表並納入示範重置。OpenAPI 同步新增，核准／退回屬 SHIFT-S024、前端屬 SHIFT-S021，皆未做。待人決定事項（多日、餘額與證明、過去日期、核准後撤回、刪附件等）與取捨見 [任務紀錄](ai/SHIFT-S020.md)。未 commit、push。
+
+2026-12-23 審查修正：請假列表加入 `limit`／`offset` 分頁（單頁最多 500 筆），`total` 改為符合條件的完整筆數，OpenAPI 已同步。後端全套 210 passed（含臨時 PostgreSQL）、前端 83 passed。未 commit、push。

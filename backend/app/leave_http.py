@@ -49,7 +49,8 @@ def install(app):
     @app.get('/api/leave-requests')
     async def listing(request: Request, status: Literal['pending', 'approved', 'rejected', 'withdrawn'] | None = None,
                       code: str | None = Query(default=None, pattern=r'^E-[0-9]{3,6}$'),
-                      date_from: str | None = Query(default=None, pattern=DAY), date_to: str | None = Query(default=None, pattern=DAY)):
+                      date_from: str | None = Query(default=None, pattern=DAY), date_to: str | None = Query(default=None, pattern=DAY),
+                      limit: int = Query(default=leave.MAX_PAGE, ge=1, le=leave.MAX_PAGE), offset: int = Query(default=0, ge=0)):
         async def action():
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
@@ -57,8 +58,8 @@ def install(app):
                     own = availability.own_code(db, user(request)['username'])
                     if code not in (None, own):
                         raise PermissionError('僅能查詢本人的請假申請。')
-                    return leave.listing(db, own, status, date_from, date_to)
-                return leave.listing(db, code, status, date_from, date_to)
+                    return leave.listing(db, own, status, date_from, date_to, limit, offset)
+                return leave.listing(db, code, status, date_from, date_to, limit, offset)
         return await run(action, request)
 
     @app.get('/api/leave-requests/{request_id}')
