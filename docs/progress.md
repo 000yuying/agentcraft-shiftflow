@@ -222,3 +222,10 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 新增 `/api/leave-requests` 一組 API：員工建立（單日、五種假別、整天／上下半天、說明）、查詢、本人撤回待審申請，以及附件上傳與下載（JPEG／PNG／PDF，檔頭驗證，5 MiB、每筆 5 個）；管理者可查全部與下載，不能代操作。新增 `leave_requests`、`leave_attachments` 兩表並納入示範重置。OpenAPI 同步新增，核准／退回屬 SHIFT-S024、前端屬 SHIFT-S021，皆未做。待人決定事項（多日、餘額與證明、過去日期、核准後撤回、刪附件等）與取捨見 [任務紀錄](ai/SHIFT-S020.md)。未 commit、push。
 
 2026-12-23 審查修正：請假列表加入 `limit`／`offset` 分頁（單頁最多 500 筆），`total` 改為符合條件的完整筆數，OpenAPI 已同步。後端全套 210 passed（含臨時 PostgreSQL）、前端 83 passed。未 commit、push。
+
+## SHIFT-S022 後端員工打卡（2026-12-22）
+
+新增 `POST /api/attendance/punch`、`GET /api/attendance/me`、`GET /api/attendance`（管理者單日比對）：員工上下班打卡並與班表比對遲到早退，支援離線補傳時間；新增 `punches` 表並納入示範重置。新測試 21 項通過；全套後端 166 passed、1 failed（`test_ui_and_local_vue_available`，因工作樹缺 `frontend/node_modules`，與本任務無關）；兩項規範檢查通過。班表來源尚未區分草稿與發布，待 SHIFT-S030；遲到寬限等 9 項待決定。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S022.md)。
+
+2026-12-23 審查修正：無法解析的班別時間不再讓打卡與當日查詢失敗；打卡支援選填的 `Idempotency-Key`，重送回傳原紀錄、內容不同回 409（新增 `punch_requests` 表，舊資料庫自動補建）。未帶識別碼時仍無法辨識重送。後端全套 208 passed（含臨時 PostgreSQL）、前端 83 passed。未 commit、push。
+

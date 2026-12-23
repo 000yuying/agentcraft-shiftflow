@@ -200,3 +200,5 @@ install_publications(app)
 
 from .leave_http import install as install_leave
 install_leave(app)
+from .attendance_http import install as install_attendance
+install_attendance(app)
