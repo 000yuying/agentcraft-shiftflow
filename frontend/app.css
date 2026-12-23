@@ -1093,3 +1093,36 @@ main p.banner { background:var(--ac-track); color:var(--ac-text); }
 .availability-page button:focus-visible { outline: var(--ac-focus) solid var(--ac-focus-color); outline-offset: var(--ac-focus); }
 
 @media (max-width: 1023px) { .availability-page { padding-bottom: var(--ac-space-100); } }
+
+/* SHIFT-S065：共通錯誤頁，不影響登入與業務頁。 */
+.error-page { min-height:100vh; min-height:100svh; display:flex; flex-direction:column; }
+.error-header { min-height:64px; padding:var(--ac-s2) var(--ac-s6); display:flex; align-items:center; background:var(--ac-surface); border-bottom:var(--ac-line) solid var(--ac-border); }
+.error-header .brand { display:flex; align-items:center; gap:var(--ac-s2); margin:0; font-size:17px; font-weight:700; }
+.error-header .logo { width:28px; height:28px; }
+.error-content { width:100%; max-width:560px; margin:auto; padding:var(--ac-s8) var(--ac-space-28); text-align:center; display:flex; flex-direction:column; align-items:center; gap:var(--ac-s3); }
+.error-message { display:flex; flex-direction:column; align-items:center; gap:var(--ac-s3); width:100%; }
+.error-message h1 { margin:0; font-size:22px; line-height:1.3; }
+.error-message p { max-width:440px; margin:0; font-size:14px; line-height:1.7; color:var(--ac-muted); overflow-wrap:anywhere; }
+.error-icon { width:72px; height:72px; border-radius:var(--ac-space-20); display:grid; place-items:center; background:var(--ac-today); color:var(--ac-brand-text); }
+.error-icon svg { width:30px; height:30px; }
+.server-error .error-icon { background:var(--ac-danger-bg); color:var(--ac-danger); }
+.forbidden .error-icon { background:var(--ac-amber-bg); color:var(--ac-amber); }
+.maintenance .error-icon { background:var(--ac-info-bg); color:var(--ac-info-text); }
+.error-message .error-unavailable { padding:var(--ac-s3) var(--ac-space-14); border-radius:var(--ac-s3); background:var(--ac-surface); box-shadow:var(--ac-lift); font-size:13px; }
+.error-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--ac-space-10); }
+.error-actions a, .error-actions button { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:var(--ac-space-10) var(--ac-space-18); border:1px solid var(--ac-border); border-radius:var(--ac-space-10); font-size:14px; font-weight:600; text-decoration:none; background:var(--ac-surface); color:var(--ac-text); }
+.error-actions .primary { background:var(--ac-primary); color:var(--ac-on-primary); border-color:var(--ac-primary); font-weight:700; }
+.error-actions button:disabled { opacity:1; color:var(--ac-muted); cursor:not-allowed; }
+.error-code { font-size:12px; color:var(--ac-muted); }
+.error-page .offline-schedule { display:none!important; }
+@media (max-width:600px) {
+  .error-header { min-height:56px; padding:var(--ac-space-6) var(--ac-space-20); border:0; background:var(--ac-bg); }
+  .error-content { flex:1; max-width:none; margin:0; padding:var(--ac-space-20) var(--ac-s6) max(var(--ac-space-20), env(safe-area-inset-bottom)); gap:var(--ac-space-14); }
+  .error-message { flex:1; justify-content:center; padding:var(--ac-s3) var(--ac-s1); gap:var(--ac-space-14); }
+  .error-message h1 { font-size:21px; }
+  .error-actions { width:100%; flex-direction:column; }
+  .error-actions a, .error-actions button { min-height:52px; width:100%; border-radius:var(--ac-space-14); font-size:16px; }
+  .error-code { order:0; }
+  .error-actions { order:1; }
+  .error-page .offline-schedule { display:inline-flex!important; }
+}
