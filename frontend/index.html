@@ -9,6 +9,16 @@
   </head>
   <body>
     <a class="skip" href="#main">跳到主要內容</a>
+    <div id="initial-loading"><div class="shell">
+      <aside class="sidebar" aria-hidden="true"><i class="skeleton-bar"></i><i class="skeleton-bar"></i><i class="skeleton-bar"></i><i class="skeleton-bar"></i><i class="skeleton-bar"></i></aside>
+      <div class="content">
+        <header aria-hidden="true"><i class="skeleton-bar skeleton-menu"></i><div class="title-status"><i class="skeleton-bar skeleton-title"></i></div><div class="actions"><i class="skeleton-bar skeleton-action"></i></div></header>
+        <main>
+          <section class="state-skeleton" role="status" aria-busy="true" aria-label="正在載入工作資料"><div class="skeleton-grid" aria-hidden="true"><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><p>正在載入班表與工作資料…</p></section>
+          <p class="loading-timeout">載入時間比預期久。請檢查網路後重新載入。<a class="button-link" href="">重新載入</a></p>
+        </main>
+      </div>
+    </div></div>
     <template id="staff-template">
       <section class="staff-page" :class="{'staff-detail-open':mobileDetail}" aria-label="員工資料">
         <div class="staff-list">
@@ -21,16 +31,16 @@
   <circle cx="11" cy="11" r="8" />
 </svg><input v-model="query" class="staff-search" aria-label="搜尋姓名、員工編號、手機末 3 碼" placeholder="搜尋姓名、員工編號、手機末 3 碼" maxlength="120"></span>
           <div class="staff-filters" role="group" aria-label="員工篩選"><button v-for="label in ['全部','正職','兼職','邀請中','已停用']" :aria-pressed="filter===label" @click="filter=label">{{label}} {{count(label)}}</button></div>
-          <p v-if="loading" role="status">正在載入員工…</p>
-          <div class="staff-roster" :aria-busy="loading"><button v-for="p in filtered" :key="p.code" class="staff-person" :data-staff-code="p.code" :aria-pressed="draft?.code===p.code" @click="pick(p)" :disabled="saving"><span class="staff-avatar">{{initial(p)}}</span><span class="staff-person-text"><span><b>{{p.name}}</b> <small>{{p.code}}</small> <span v-if="duplicates(p).length" class="staff-tag">同名</span></span><small>{{p.role || '職別未設定'}} · {{Object.entries(p.skills).filter(([k,v])=>v!=='未具備').map(([k])=>k).join('、') || '尚未設定技能'}}</small></span><span v-if="p.account_status==='invited'" class="staff-tag staff-warning">邀請中</span><span v-if="p.account_status==='disabled'" class="staff-tag staff-disabled">已停用</span></button></div>
-          <div v-if="!loading&&!failure&&!filtered.length" class="empty"><p>{{items.length?'找不到符合的員工，請調整搜尋或篩選。':'還沒有員工'}}</p><button v-if="!items.length" class="primary" @click="add">新增第一位員工</button><button v-else @click="query='';filter='全部'">清除搜尋與篩選</button></div>
+          <div v-if="loading&&!items.length" class="state-skeleton staff-loading" role="status" aria-busy="true"><div v-for="n in 5" class="skeleton-person" aria-hidden="true"><i></i><i></i></div><p>正在載入員工…</p></div>
+          <div v-show="!loading||items.length" class="staff-roster" :aria-busy="loading"><button v-for="p in filtered" :key="p.code" class="staff-person" :data-staff-code="p.code" :aria-pressed="draft?.code===p.code" @click="pick(p)" :disabled="saving"><span class="staff-avatar">{{initial(p)}}</span><span class="staff-person-text"><span><b>{{p.name}}</b> <small>{{p.code}}</small> <span v-if="duplicates(p).length" class="staff-tag">同名</span></span><small>{{p.role || '職別未設定'}} · {{Object.entries(p.skills).filter(([k,v])=>v!=='未具備').map(([k])=>k).join('、') || '尚未設定技能'}}</small></span><span v-if="p.account_status==='invited'" class="staff-tag staff-warning">邀請中</span><span v-if="p.account_status==='disabled'" class="staff-tag staff-disabled">已停用</span></button></div>
+          <div v-if="!loading&&!failure&&!filtered.length" class="empty state-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/></svg><p>{{items.length?'找不到符合的員工，請調整搜尋或篩選。':'還沒有員工'}}</p><button v-if="!items.length" class="primary" @click="add">新增第一位員工</button><button v-else @click="query='';filter='全部'">清除搜尋與篩選</button></div>
         </div>
         <div class="staff-detail" :aria-busy="detailLoading">
           <button v-if="!draft" class="staff-back" @click="back" aria-label="返回員工列表"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="m15 18-6-6 6-6" />
 </svg></button>
           <p v-if="failure" role="alert" class="alert">{{failure}} <button @click="load" :disabled="loading||saving">重試載入清單</button></p>
-          <p v-if="detailLoading" role="status">正在載入員工資料…</p><p v-if="message" role="status" class="success">{{message}}</p>
+          <div v-if="detailLoading" class="state-skeleton" role="status" aria-busy="true"><div v-for="n in 4" class="skeleton-person" aria-hidden="true"><i></i><i></i></div><p>正在載入員工資料…</p></div><p v-if="message" role="status" class="success">{{message}}</p>
           <form v-if="draft" id="staff-form" novalidate @submit.prevent="save()">
             <fieldset :disabled="saving" class="staff-editor">
             <p v-if="draft.account_status==='disabled'" class="staff-account-notice staff-disabled" role="status">此員工帳號已停用。停用帳號與是否參與排班分開設定。</p><p v-else-if="draft.account_status==='invited'" class="staff-account-notice staff-warning" role="status">此員工的 App 狀態為邀請中；目前僅記錄狀態，尚未提供邀請發送。</p><div class="staff-detail-heading"><button class="staff-back" type="button" @click="back" aria-label="返回員工列表"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -213,6 +223,11 @@
             </div>
           </header>
           <main id="main" tabindex="-1">
+            <div v-if="!online||connectionMessage" class="connection-state" :class="{'connection-restored':connectionRestored}">
+              <div class="connection-text" role="status"><b><svg v-if="connectionRestored" class="ui-lucide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg> {{connectionTitle}}</b><span v-if="connectionDetail">{{connectionDetail}}</span></div>
+              <button v-if="canReload" @click="reloadLatest">重新載入最新班表</button>
+              <button class="connection-action" @click="connectionRestored?dismissConnection():reconnect()" :aria-disabled="reconnecting?'true':null">{{connectionRestored?'關閉':reconnecting?'確認中…':'重新連線'}}</button>
+            </div>
             <section v-if="!loaded" class="card empty" role="alert">
               <p>{{error}}</p>
               <button @click="loadWorkspace" :disabled="loading" :aria-busy="loading">
@@ -220,7 +235,7 @@
               </button>
             </section>
             <template v-else>
-            <p v-if="!online" role="alert" class="alert">{{manager ? '目前離線。修改尚未儲存到伺服器，請不要關閉或重新整理頁面，恢復連線後會自動儲存。' : '目前離線，畫面可能不是最新資料。'}}</p>
+
             <p v-if="!manager" class="banner">
               檢視者：工作資料與班表由管理者建立
             </p>
@@ -295,8 +310,7 @@
                   </div>
                   <p v-if="view==='slots'" class="leave-notice">請假資料目前只存在這個頁面，尚未儲存到伺服器；重新整理後會清除。重新產生班表後仍會套用。</p>
                   <form v-if="manager&&leaveForm" @submit.prevent="saveLeave"><h3>{{dayWeek(leaveForm.date)}} 登記請假</h3><label>員工<select id="leave-worker" v-model="leaveForm.worker_id" required><option v-for="p in identities" :value="p.id">{{personLabel(p)}}</option></select></label><label>假別<select v-model="leaveForm.kind"><option v-for="kind in ['特休','事假','病假','其他']">{{kind}}</option></select></label><label>狀態<select v-model="leaveForm.status"><option value="approved">已核准</option><option value="pending">待審</option></select></label><button class="primary">登記請假</button><button type="button" @click="leaveForm=null">取消</button></form>
-                  <div v-if="!result||step" class="empty"><h3>{{step?.text||'尚未產生本週班表'}}</h3><p v-if="manager">{{step?'請先完成以下資料，再產生班表。':'按上方「產生班表」，結果會自動儲存。'}}</p><div v-if="manager" class="actions"><a v-if="step" class="button-link primary" :href="'#'+step.page">{{step.action}}</a><button v-if="completelyEmpty" @click="demo">載入示範資料</button></div></div>
-                  <div class="legend" aria-label="班別顏色圖例"><span v-for="t in workspace.types" :class="shiftColor(t.color)"><span class="color-chip" aria-hidden="true"></span>{{t.name}} {{t.time}}</span></div>
+                  <div v-if="!result||step" class="empty state-empty"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg><h3>{{manager&&step?step.text:'尚未產生本週班表'}}</h3><p v-if="manager">{{step?'請先完成以下資料，再產生班表。':'依人力需求與員工可上班時段自動產生班表，結果會自動儲存。'}}</p><p v-else>先告訴店長你哪些時段可以上班，排到理想班的機會比較高。</p><div class="state-actions"><template v-if="manager"><a v-if="step" class="button-link primary" :href="'#'+step.page">{{step.action}}</a><button v-else class="primary" @click="solve" :disabled="busy">{{busy?'產生中…':'產生班表'}}</button><button v-if="completelyEmpty" @click="demo">載入示範資料</button><button disabled>複製上週班表</button></template><template v-else><a class="button-link primary" href="#availability">填寫可上班時段</a><button disabled>看看可以搶的空班</button></template></div><small>{{manager?'複製上週班表尚未開放。':'搶班尚未開放。'}}</small></div><div class="legend" aria-label="班別顏色圖例"><span v-for="t in workspace.types" :class="shiftColor(t.color)"><span class="color-chip" aria-hidden="true"></span>{{t.name}} {{t.time}}</span></div>
                 </section>
                 <section class="card">
                   <div class="section-head">
@@ -347,7 +361,7 @@
                   <h2>班別設定</h2>
                   <button v-if="manager" @click="editType()">新增班別</button>
                 </div>
-                <div v-if="!workspace.types.length" class="empty">
+                <div v-if="!workspace.types.length" class="empty state-empty">
                   <h3>{{manager?'還沒有班別':'管理者尚未建立班表'}}</h3>
                   <template v-if="manager">
                     <p>先新增資料，再到週班表產生班表。</p>
@@ -433,7 +447,7 @@
                     載入示範資料
                   </button>
                 </div>
-                <div v-if="!workspace.types.length" class="empty">
+                <div v-if="!workspace.types.length" class="empty state-empty">
                   <h3>
                     {{manager?'還沒有班別，請先新增班別再填寫需求':'管理者尚未建立班表'}}
                   </h3>
