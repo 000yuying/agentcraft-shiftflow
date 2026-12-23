@@ -6,6 +6,154 @@
     "description": "本機服務由 APP_PORT 設定。寫入請求若提供 Origin，須為設定埠號的 http://127.0.0.1 或 http://localhost，並與請求來源相同；工作階段寫入仍須 CSRF token。"
   },
   "paths": {
+    "/api/stores/overview": {
+      "get": {
+        "summary": "多店總覽",
+        "description": "總部授權帳號可查全部門市；排班管理者只能查自己的主店；其他帳號拒絕。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "七日區間第一日；省略時為臺灣時間的下週一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查詢成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOverviewList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有門市總覽權限，或帳號未連結啟用中的員工與主店",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢週格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stores/{store_id}/overview": {
+      "get": {
+        "summary": "單一門市總覽",
+        "description": "總部授權帳號可查全部門市；排班管理者只能查自己的主店；其他帳號拒絕。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "week_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "七日區間第一日；省略時為臺灣時間的下週一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查詢成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOverviewDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有門市總覽權限，或帳號未連結啟用中的員工與主店",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "門市不存在或無權查看（回應相同）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢週格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "responses": {
@@ -2758,6 +2906,362 @@
       }
     },
     "schemas": {
+      "StoreManagerRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StoreScheduleDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "required",
+          "assigned",
+          "available",
+          "shortage"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "assigned": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "沒有可行班表時為 null。"
+          },
+          "available": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "當日至少可排一個班別的人數；不含每週最多班數為 0 的員工。"
+          },
+          "shortage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
+      "StoreSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "version",
+          "published_at",
+          "recipient_count",
+          "read_count",
+          "unavailable_count",
+          "generated",
+          "required",
+          "assigned",
+          "shortage",
+          "coverage_percent",
+          "days"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "published",
+              "draft",
+              "not_created"
+            ]
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "recipient_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "read_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "unavailable_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "generated": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "assigned": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "shortage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "coverage_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreScheduleDay"
+            }
+          }
+        }
+      },
+      "StoreOverview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "managers",
+          "staff_count",
+          "cross_store_staff_count",
+          "support_available_count",
+          "availability_missing_count",
+          "schedule"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ST-[0-9]{3,}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "managers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreManagerRef"
+            }
+          },
+          "staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cross_store_staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "support_available_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "availability_missing_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "主店兼職／工讀尚未報班人數；該週未設定報班期限時為 null。"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoreSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "非班表所屬門市為 null。"
+          }
+        }
+      },
+      "StoreSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "store_count",
+          "staff_count",
+          "cross_store_staff_count",
+          "stores_with_schedule_data",
+          "unpublished_count",
+          "average_coverage_percent"
+        ],
+        "properties": {
+          "store_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cross_store_staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stores_with_schedule_data": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unpublished_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "average_coverage_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "StoreOverviewList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "generated_at",
+          "scope",
+          "limitations",
+          "summary",
+          "stores"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "week_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "臺灣時間（+08:00）。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "own"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StoreSummary"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreOverview"
+            }
+          }
+        }
+      },
+      "StoreOverviewDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "generated_at",
+          "scope",
+          "limitations",
+          "store"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "week_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "臺灣時間（+08:00）。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "own"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreOverview"
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "required": [

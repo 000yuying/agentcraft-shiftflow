@@ -224,3 +224,12 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S062 匯出給會計的工時表後端（2026-12-23）
 
 疊在 SHIFT-S032（PR #28，需先合併）。新增 `GET /api/reports/hours/export` 與 `POST /api/reports/pay-estimate/export`，輸出 Excel 可直接開啟的 CSV（UTF-8 BOM），工時與金額沿用報表計算，限 manager，含公式注入防護；OpenAPI 只新增，無新增依賴、資料表或遷移。後端全套 239 passed、前端 83 passed。限制：讀取草稿班表（非已發布版本）、沒有門市範圍（與報表一致）、非 `.xlsx`。待 Code Review；Portal 全域進度待派工者同步。詳見 [任務紀錄](ai/SHIFT-S062.md)。
+
+## SHIFT-S034 總部多店總覽後端（2026-12-22）
+
+新增門市編號與總部授權資料表、`GET /api/stores/overview` 及 `/api/stores/{store_id}/overview`；總部授權帳號可查全部門市，管理者只能查自己的主店。現行班表只有一份，須以 `python -m app.store_cli schedule-store` 指定所屬門市。沒有 Alembic migration（head `0001`）。後端 177、前端 83 項測試通過，規範檢查通過。未做瀏覽器驗收，未 commit、push。待決定事項與限制見 [任務紀錄](ai/SHIFT-S034.md)。
+
+## SHIFT-S034 審查修正：每日可排人數（2026-12-23）
+
+每週最多班數為 0 的員工不再算進每日可排人數，與求解器一致（PR #31 審查意見，已重現）。後端 178、前端 83 項測試通過，規範檢查通過。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S034.md)。
+

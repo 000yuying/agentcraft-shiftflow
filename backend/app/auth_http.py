@@ -48,6 +48,7 @@ def install(app, frontend):
         path = request.url.path
         protected = path == '/' or path.startswith(('/api/publications', '/api/notifications', '/api/availability', '/api/reports')) or (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) or path in ('/api/auth/me', '/api/auth/logout')
         user = None
+        protected = protected or path.startswith('/api/stores')
         if protected:
             user = await run_in_threadpool(auth.session, request.cookies.get(auth.COOKIE, ''))
             if not user:
