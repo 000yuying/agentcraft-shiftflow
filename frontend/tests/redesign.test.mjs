@@ -981,3 +981,84 @@ test("伺服器資料沒有變更時，確認重新載入仍清除暫排；取�
   assert.equal(server.puts.length, 0);
   assert.doesNotMatch(await render(), /暫排與請假只留在本頁/);
 });
+
+test("重新載入班表途中斷線又恢復，不論成功、失敗或保留本頁，結束後都會重新連線一次", async () => {
+  for (const outcome of ["成功", "失敗", "保留本頁"]) {
+    const {state: s, listeners} = await loadApp();
+    const next = JSON.parse(JSON.stringify(s.workspace.value));
+    next.workers[0].name = "更新後員工";
+    const fake = fakeServer("manager", next);
+    s.manual.value = [{shift_id: "暫排", worker_id: "甲"}];
+    listeners.offline[0]();
+    await listeners.online[0]();
+    assert.equal(s.canReload.value, true, outcome);
+    const respond = globalThis.fetch;
+    let auth = 0, reads = 0, release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    globalThis.fetch = async (path, options) => {
+      if (path === "/api/auth/me") auth++;
+      else if (!options?.method && ++reads === 1) {
+        await gate;
+        if (outcome === "失敗") throw Error("連線中斷");
+      }
+      return respond(path, options);
+    };
+    globalThis.confirm = () => true;
+    const pending = s.reloadLatest();
+    await settle();
+    listeners.offline[0]();
+    listeners.online[0]();
+    listeners.online[0]();
+    assert.equal(auth, 0, outcome);
+    if (outcome === "保留本頁") s.manual.value.push({shift_id: "新暫排", worker_id: "乙"});
+    release();
+    await pending;
+    await settle();
+    assert.equal(s.online.value, true, outcome);
+    assert.equal(s.reconnecting.value, false, outcome);
+    assert.equal(auth, 1, `${outcome}：排隊的恢復事件只處理一次`);
+    assert.equal(s.manual.value.length, {成功: 0, 失敗: 1, 保留本頁: 2}[outcome], outcome);
+    // 恢復後的修改可以照常自動儲存。
+    s.workspace.value.workers[0].max = 3;
+    assert.equal(await s.retrySave(), true, outcome);
+    assert.equal(s.saveStatus.value, "已儲存", outcome);
+    assert.ok(fake.puts.some((put) => put.workspace.workers[0].max === 3), outcome);
+  }
+});
+
+test("重新載入途中恢復後又斷線，不在離線時重試；取消確認時恢復事件照常處理", async () => {
+  const {state: s, listeners} = await loadApp();
+  fakeServer("manager", JSON.parse(JSON.stringify(s.workspace.value)));
+  s.manual.value = [{shift_id: "暫排", worker_id: "甲"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  const respond = globalThis.fetch;
+  let auth = 0, release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    if (path === "/api/auth/me") auth++;
+    else await gate;
+    return respond(path, options);
+  };
+  globalThis.confirm = () => false;
+  await s.reloadLatest();
+  assert.equal(auth, 0);
+  listeners.offline[0]();
+  await listeners.online[0]();
+  assert.equal(auth, 1);
+  assert.equal(s.online.value, true);
+
+  globalThis.confirm = () => true;
+  const pending = s.reloadLatest();
+  await settle();
+  listeners.offline[0]();
+  listeners.online[0]();
+  listeners.offline[0]();
+  release();
+  await pending;
+  assert.equal(auth, 1);
+  assert.equal(s.online.value, false);
+  await listeners.online[0]();
+  assert.equal(auth, 2);
+  assert.equal(s.online.value, true);
+});

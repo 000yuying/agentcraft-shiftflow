@@ -537,6 +537,7 @@ const workspaceApp = {
     let retryTimer, onlineAgain = false, drops = 0;
     addEventListener("offline", () => {
       clearTimeout(retryTimer);
+      onlineAgain = false; // 又斷線了，先前排隊的恢復事件作廢，等下一次恢復再處理
       drops++;
       online.value = false;
       connectionMessage.value = "";
@@ -663,6 +664,11 @@ const workspaceApp = {
         refreshState.value = await refreshSchedule(true, confirmed);
       } catch { refreshState.value = "failed"; }
       finally { reconnecting.value = false; }
+      // 重新載入途中斷線又恢復時，online 事件只會排隊；不論結果如何都在這裡補做一次。
+      if (onlineAgain) {
+        onlineAgain = false;
+        return reconnect();
+      }
     }
     function dismissConnection() {
       connectionMessage.value = "";
