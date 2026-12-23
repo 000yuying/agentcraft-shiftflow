@@ -948,3 +948,36 @@ test("重新載入前補存期間的新修改也不在確認範圍；讀取失�
   assert.equal(s.typeForm.value.name, "填到一半");
   assert.match(s.connectionDetail.value, /最新班表讀取失敗/);
 });
+
+test("伺服器資料沒有變更時，確認重新載入仍清除暫排；取消、失敗或期間又改暫排則保留", async () => {
+  const {state: s, listeners, render} = await loadApp();
+  const server = fakeServer("manager", JSON.parse(JSON.stringify(s.workspace.value)));
+  server.result = JSON.parse(JSON.stringify(s.result.value));
+  const respond = globalThis.fetch;
+  s.manual.value = [{shift_id: "暫排", worker_id: "甲"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  assert.equal(s.canReload.value, true);
+
+  globalThis.confirm = () => false;
+  await s.reloadLatest();
+  assert.equal(s.manual.value.length, 1);
+
+  globalThis.confirm = () => true;
+  globalThis.fetch = async () => { throw Error("離線"); };
+  try { await s.reloadLatest(); } finally { globalThis.fetch = respond; }
+  assert.equal(s.manual.value.length, 1);
+  assert.equal(s.canReload.value, true);
+
+  const pending = s.reloadLatest();
+  s.manual.value.push({shift_id: "新暫排", worker_id: "乙"});
+  await pending;
+  assert.equal(s.manual.value.length, 2);
+  assert.equal(s.canReload.value, true);
+
+  await s.reloadLatest();
+  assert.equal(s.manual.value.length, 0);
+  assert.equal(s.canReload.value, false);
+  assert.equal(server.puts.length, 0);
+  assert.doesNotMatch(await render(), /暫排與請假只留在本頁/);
+});

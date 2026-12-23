@@ -562,6 +562,8 @@ const workspaceApp = {
       if (force) {
         typeForm.value = null;
         leaveForm.value = null;
+        // 使用者已同意清除暫排；伺服器資料沒變時不會觸發工作區的 watcher，須在此清除。
+        manual.value = [];
       }
       const next = saved.workspace ?? workspace.value;
       const changed = canonical([next, saved.result ?? null]) !== canonical([workspace.value, result.value ?? null]);
