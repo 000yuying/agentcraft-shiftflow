@@ -1,6 +1,6 @@
 """SHIFT-S058：勞基法第38條特休日數、週年制期間、權限與 OpenAPI 契約。"""
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
@@ -62,6 +62,28 @@ def test_first_half_year_period_and_ten_years():
     assert ten['next'] == {'reached_on': '2027-12-22', 'days': 17}
     top = leave_rules.annual_leave(worker(hired_on='1990-01-01'), date(2026, 12, 22))
     assert (top['statutory_days'], top['next']) == (30, None)
+
+
+@pytest.mark.parametrize('hired,start,end', [
+    # 期限採滿 1 年前一日，與勞動部試算系統的週年制公式一致；是否順延待人工決定，見 docs/ai/SHIFT-S058.md。
+    ('2026-08-31', '2027-03-01', '2027-08-30'),
+    ('2026-08-30', '2027-03-01', '2027-08-29'),
+    ('2026-08-29', '2027-03-01', '2027-08-28'),
+    ('2026-03-31', '2026-10-01', '2027-03-30'),
+    ('2027-08-29', '2028-02-29', '2028-08-28'),  # 滿 6 個月當月為閏年 2 月
+    ('2027-08-31', '2028-03-01', '2028-08-30'),
+    ('2024-02-29', '2024-08-29', '2025-02-28'),  # 閏日到職
+])
+def test_first_period_month_end_and_leap_day(hired, start, end):
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    before = leave_rules.annual_leave(worker(hired_on=hired), first - timedelta(days=1))
+    assert before['status'] == 'not_eligible' and before['next'] == {'reached_on': start, 'days': 3}
+    for on in (first, last):
+        value = leave_rules.annual_leave(worker(hired_on=hired), on)
+        assert (value['statutory_days'], value['period_start'], value['period_end']) == (3, start, end)
+    # 次日即滿 1 年，新一期 7 日緊接開始，中間沒有空窗。
+    after = leave_rules.annual_leave(worker(hired_on=hired), last + timedelta(days=1))
+    assert after['statutory_days'] == 7 and after['period_start'] == (last + timedelta(days=1)).isoformat()
 
 
 def test_not_eligible_missing_and_future():

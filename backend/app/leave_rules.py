@@ -123,6 +123,8 @@ def annual_leave(worker, on):
     if not clause:
         return {**value, 'status': 'not_eligible'}
     # 施行細則第24條第2項第1款：滿 6 個月未滿 1 年為取得權利後 6 個月；其後為每一週年。
+    # 月底到職時「取得權利後 6 個月」可能比滿 1 年前一日晚 1～3 日，條文未寫明如何銜接；
+    # 目前與勞動部試算系統一致，算到滿 1 年前一日，待人工決定（docs/ai/SHIFT-S058.md）。
     start = 6 if months < 12 else months // 12 * 12
     end = 12 if months < 12 else start + 12
     return {**value, 'status': 'eligible', 'legal_basis': f'勞動基準法第38條{clause}',
