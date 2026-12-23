@@ -552,10 +552,17 @@ const workspaceApp = {
       item && typeof item === "object" && !Array.isArray(item)
         ? Object.fromEntries(Object.entries(item).sort(([x], [y]) => x.localeCompare(y)))
         : item);
-    // 重新讀取班表；讀取期間若出現新的未儲存內容就放棄套用。
-    async function refreshSchedule(force = false) {
+    // 本頁內容每次變動就加一；已自動儲存或改回原值也算，因為較早送出的讀取仍可能是舊資料。
+    let edits = 0;
+    // 重新讀取班表；from 是使用者同意覆蓋時的 edits，之後又有變動就放棄套用。
+    async function refreshSchedule(force = false, from = edits) {
       const saved = await api("/api/workspace?identity=code");
+      if (from !== edits) return "changed";
       if (!force && blocksRefresh()) return "kept";
+      if (force) {
+        typeForm.value = null;
+        leaveForm.value = null;
+      }
       const next = saved.workspace ?? workspace.value;
       const changed = canonical([next, saved.result ?? null]) !== canonical([workspace.value, result.value ?? null]);
       if (changed) {
@@ -625,6 +632,7 @@ const workspaceApp = {
       if (connectionRestored.value) {
         if (refreshState.value === "updated") parts.push("班表有更新，已顯示最新內容");
         if (refreshState.value === "failed") parts.push("最新班表讀取失敗，畫面可能不是最新資料");
+        if (refreshState.value === "changed") parts.push("讀取期間有新的修改，已保留本頁內容，班表尚未更新");
         if (refreshState.value === "kept") parts.push("保留本頁內容，班表尚未重新讀取");
       }
       const unsaved = [];
@@ -640,17 +648,17 @@ const workspaceApp = {
       return parts.join("；");
     });
     const canReload = computed(() =>
-      connectionRestored.value && ["kept", "failed"].includes(refreshState.value));
+      connectionRestored.value && ["kept", "changed", "failed"].includes(refreshState.value));
     async function reloadLatest() {
       if (reconnecting.value) return;
       if ((manual.value.length || typeForm.value || leaveForm.value) &&
         !confirm("重新載入班表會清除暫排與填到一半的表單，確定嗎？")) return;
+      // 確認只適用於此刻的內容；補存與讀取期間的新修改都不在同意範圍。
+      const confirmed = edits;
       reconnecting.value = true;
       try {
         if (saver.dirty() && !(await saver.flush())) throw Error("工作資料尚未儲存");
-        typeForm.value = null;
-        leaveForm.value = null;
-        refreshState.value = await refreshSchedule(true);
+        refreshState.value = await refreshSchedule(true, confirmed);
       } catch { refreshState.value = "failed"; }
       finally { reconnecting.value = false; }
     }
@@ -1034,6 +1042,12 @@ const workspaceApp = {
       }
     }
     const typeForm = ref(null), typeEditIndex = ref(-1);
+    // 補存後寫回伺服器配發的員工編號不是使用者的修改，不計入。
+    watch(
+      [workspace, result, manual, leaves, typeForm, leaveForm],
+      () => { if (!hydrating) edits++; },
+      { deep: true, flush: "sync" },
+    );
     // 準備新增或編輯班別表單。
     function editType(index = -1) {
       typeEditIndex.value = index;

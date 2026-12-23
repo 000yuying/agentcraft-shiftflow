@@ -15,7 +15,7 @@ try {
     const context = await browser.newContext({viewport:{width,height:1000},colorScheme:theme});
     const page = await context.newPage(), errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    let finishIdentity, finishWorkspace, finishStaff, fail=false, authFail=false, stored=null;
+    let finishIdentity, finishWorkspace, finishStaff, fail=false, authFail=false, stored=null, readGate=null, reading;
     // 截圖遮住帳號區塊。
     const shot = (name, options={}) => page.screenshot({path:join(artifacts,`${width}-${theme}-${name}.png`), mask:[page.locator('.identity')], maskColor:'#8a8f9c', ...options});
     const identityGate = new Promise(resolve=>finishIdentity=resolve);
@@ -31,6 +31,7 @@ try {
       }
       if (path==='/api/workspace') {
         await workspaceGate;
+        if(readGate && route.request().method()==='GET') {reading();await readGate;}
         return route.fulfill(fail?{status:503,json:{error:'測試讀取失敗'}}:{json:{workspace:stored,result:null}});
       }
       if (path==='/api/staff') {await staffGate;return route.fulfill({json:{items:[]}});}
@@ -87,6 +88,33 @@ try {
       await page.locator('.staff-loading').waitFor();
       finishStaff();
       await page.getByRole('button',{name:'新增第一位員工',exact:true}).waitFor();
+      // 等待最新班表期間繼續輸入：保留表單並提示，再次確認後才套用。
+      await page.evaluate(()=>location.hash='#types');
+      await page.getByRole('button',{name:'新增班別',exact:true}).first().click();
+      const typeName = page.locator('#type-form input').first();
+      await typeName.fill('確認前');
+      await page.evaluate(()=>dispatchEvent(new Event('offline')));
+      await page.evaluate(()=>dispatchEvent(new Event('online')));
+      const reload = page.getByRole('button',{name:'重新載入最新班表',exact:true});
+      await reload.waitFor();
+      stored={...demoWorkspace(),types:demoWorkspace().types.map((t,i)=>i?t:{...t,time:'06:00–14:00'})};
+      let release, asked=0;
+      page.on('dialog',dialog=>{asked++;return dialog.accept();});
+      readGate = new Promise(resolve=>release=resolve);
+      const started = new Promise(resolve=>reading=resolve);
+      await reload.click();
+      await started;
+      await typeName.fill('等待期間輸入');
+      readGate=null; release();
+      await page.getByText('讀取期間有新的修改，已保留本頁內容，班表尚未更新',{exact:false}).waitFor();
+      assert.equal(await typeName.inputValue(),'等待期間輸入');
+      assert.equal(await page.getByText('06:00–14:00').count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'保留提示不水平溢出');
+      await shot('manager-reload-kept');
+      await reload.click();
+      await page.getByText('06:00–14:00').first().waitFor();
+      assert.equal(await page.locator('#type-form').count(),0);
+      assert.equal(asked,2,'每次覆蓋都重新確認');
       stored={...demoWorkspace(),types:[],workers:[],demand:{}};
       await page.reload({waitUntil:'domcontentloaded'});
       for(const hash of ['types','demand']) {

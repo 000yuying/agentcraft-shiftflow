@@ -807,4 +807,144 @@ test("確認連線途中又斷線，較晚的回應不宣稱已重新連線", as
   await pending;
   assert.equal(s.online.value, false);
   assert.match(s.connectionMessage.value, /尚未完成重新連線/);
+  listeners.offline[0](); // 停止每 5 秒的自動重試，避免計時器讓測試程序無法結束
+});
+
+// 讓「重新載入最新班表」停在等待伺服器回應，回傳放行函式。
+async function pendingReload(role = "manager") {
+  const app = await loadApp(role);
+  const {state: s, listeners} = app;
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  const server = fakeServer(role, next);
+  s.manual.value = [{shift_id: "舊暫排", worker_id: "舊"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  assert.equal(s.canReload.value, true);
+  const respond = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    // 回應內容在送出當下就決定，之後才送達。
+    const response = await respond(path, options);
+    if (!options?.method) await gate;
+    return response;
+  };
+  let asked = 0;
+  globalThis.confirm = () => { asked++; return true; };
+  const done = s.reloadLatest();
+  await settle();
+  assert.equal(asked, 1);
+  return {...app, s, server, finish: async () => { release(); await done; }, asked: () => asked};
+}
+
+test("等待最新班表期間的新編輯不被覆蓋，並提示保留本頁", async () => {
+  const {s, render, finish} = await pendingReload();
+  s.workspace.value.workers[0].max = 3;
+  await finish();
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+  assert.equal(s.workspace.value.workers[0].max, 3);
+  assert.equal(s.reconnecting.value, false);
+  const html = await render();
+  assert.match(html, /讀取期間有新的修改，已保留本頁內容/);
+  assert.match(html, /重新載入最新班表/);
+});
+
+test("等待期間編輯已自動儲存完成，較早的回應仍不可覆蓋", async () => {
+  const {s, server, finish} = await pendingReload();
+  s.workspace.value.workers[0].max = 3;
+  assert.equal(await s.retrySave(), true);
+  assert.equal(server.puts.length, 1);
+  await finish();
+  assert.equal(s.workspace.value.workers[0].max, 3);
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+});
+
+test("等待期間新增的暫排、請假與表單都保留，再次載入要重新確認", async () => {
+  for (const change of [
+    (s) => s.manual.value.push({shift_id: "新暫排", worker_id: "新"}),
+    (s) => { s.leaves.value = [{worker_id: "新", date: "2026-12-07", kind: "特休", status: "pending"}]; },
+    (s) => { s.typeForm.value = {name: "新班別", start: "07:00", end: "15:00", color: "amber"}; },
+  ]) {
+    const {s, finish, asked} = await pendingReload();
+    change(s);
+    const local = JSON.stringify([s.manual.value, s.leaves.value, s.typeForm.value]);
+    await finish();
+    assert.equal(JSON.stringify([s.manual.value, s.leaves.value, s.typeForm.value]), local);
+    assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+    // 先前的確認不沿用；再次確認後才會清除。
+    globalThis.confirm = () => false;
+    await s.reloadLatest();
+    assert.equal(JSON.stringify([s.manual.value, s.leaves.value, s.typeForm.value]), local);
+    let again = 0;
+    globalThis.confirm = () => { again++; return true; };
+    await s.reloadLatest();
+    assert.equal(asked(), 1);
+    assert.equal(again, 1);
+    assert.equal(s.workspace.value.workers[0].name, "更新後員工");
+    assert.equal(s.manual.value.length, 0);
+    assert.equal(s.typeForm.value, null);
+  }
+});
+
+test("等待期間沒有新的修改，確認後照常套用並清除暫排", async () => {
+  const {s, finish} = await pendingReload();
+  await finish();
+  assert.equal(s.workspace.value.workers[0].name, "更新後員工");
+  assert.equal(s.manual.value.length, 0);
+  assert.match(s.connectionDetail.value, /班表有更新/);
+});
+
+test("自動重新讀取期間的編輯即使已儲存，也不被較早的回應覆蓋", async () => {
+  const {state: s, listeners} = await loadApp();
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  fakeServer("manager", next);
+  const respond = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    const response = await respond(path, options);
+    if (path.startsWith("/api/workspace") && !options?.method) await gate;
+    return response;
+  };
+  listeners.offline[0]();
+  const pending = listeners.online[0]();
+  await settle();
+  s.workspace.value.workers[0].max = 3;
+  assert.equal(await s.retrySave(), true);
+  release();
+  await pending;
+  assert.equal(s.workspace.value.workers[0].max, 3);
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+});
+
+test("重新載入前補存期間的新修改也不在確認範圍；讀取失敗時保留表單", async () => {
+  const {state: s, listeners} = await loadApp();
+  const next = JSON.parse(JSON.stringify(s.workspace.value));
+  next.workers[0].name = "更新後員工";
+  fakeServer("manager", next);
+  s.manual.value = [{shift_id: "舊暫排", worker_id: "舊"}];
+  listeners.offline[0]();
+  await listeners.online[0]();
+  const respond = globalThis.fetch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  globalThis.fetch = async (path, options) => {
+    if (options?.method === "PUT") await gate;
+    return respond(path, options);
+  };
+  s.workspace.value.workers[0].max = 3;
+  const pending = s.reloadLatest();
+  await settle();
+  s.manual.value = [{shift_id: "新暫排", worker_id: "新"}];
+  release();
+  await pending;
+  assert.equal(s.manual.value.length, 1);
+  assert.notEqual(s.workspace.value.workers[0].name, "更新後員工");
+  s.typeForm.value = {name: "填到一半", time: "", color: "amber"};
+  globalThis.fetch = async () => { throw Error("離線"); };
+  try { await s.reloadLatest(); } finally { globalThis.fetch = respond; }
+  assert.equal(s.typeForm.value.name, "填到一半");
+  assert.match(s.connectionDetail.value, /最新班表讀取失敗/);
 });
