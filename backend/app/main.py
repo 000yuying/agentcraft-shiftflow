@@ -156,6 +156,8 @@ if os.environ.get("SHIFTFLOW_ENV", "development").strip().lower() != "production
 from . import staff
 from .staff_http import install as install_staff, read_body, BodyTooLarge
 install_staff(app)
+from .stores_http import install as install_stores
+install_stores(app)
 
 
 @app.get('/api/workspace')
@@ -198,6 +200,8 @@ install_availability(app)
 from .publications_http import install as install_publications
 install_publications(app)
 
+from .reports_http import install as install_reports
+install_reports(app)
 from .leave_http import install as install_leave
 install_leave(app)
 from .attendance_http import install as install_attendance

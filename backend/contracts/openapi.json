@@ -6,6 +6,154 @@
     "description": "本機服務由 APP_PORT 設定。寫入請求若提供 Origin，須為設定埠號的 http://127.0.0.1 或 http://localhost，並與請求來源相同；工作階段寫入仍須 CSRF token。"
   },
   "paths": {
+    "/api/stores/overview": {
+      "get": {
+        "summary": "多店總覽",
+        "description": "總部授權帳號可查全部門市；排班管理者只能查自己的主店；其他帳號拒絕。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "七日區間第一日；省略時為臺灣時間的下週一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查詢成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOverviewList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有門市總覽權限，或帳號未連結啟用中的員工與主店",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢週格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stores/{store_id}/overview": {
+      "get": {
+        "summary": "單一門市總覽",
+        "description": "總部授權帳號可查全部門市；排班管理者只能查自己的主店；其他帳號拒絕。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "week_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "七日區間第一日；省略時為臺灣時間的下週一。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查詢成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOverviewDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "尚未登入或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有門市總覽權限，或帳號未連結啟用中的員工與主店",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "門市不存在或無權查看（回應相同）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢週格式不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "responses": {
@@ -2432,6 +2580,322 @@
         }
       }
     },
+    "/api/reports/hours": {
+      "get": {
+        "summary": "manager 查詢目前班表的工時彙總",
+        "description": "班表來源為目前保存的單一工作區與其求解結果；僅 feasible 結果列入，其他狀態回傳零工時。班別時段僅支援「HH:MM–HH:MM」或「HH:MM-HH:MM」，結束早於開始視為跨日並整段計入開始日；自由文字時段無法換算，minutes 為 null 並計入 unparsed_shift_count，complete 為 false。不含加班、休息日、國定假日、夜間、休息時間扣除、月薪換算、勞健保與所得稅，見 excluded。每人 exceeds_weekly_hours_limit 只與員工資料的 weekly_hours_limit 比較，未設定或含無法解析的班而無法判斷時為 null。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoursReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/hours/export": {
+      "get": {
+        "summary": "manager 匯出目前班表的工時表（CSV）",
+        "description": "UTF-8（含 BOM）、逗號分隔、CRLF 換行的 CSV，Excel 可直接開啟；不是 .xlsx。期間固定為目前保存班表的一週，資料與 GET /api/reports/hours 相同（目前讀取工作區草稿班表，不是已發布版本）。帶任何查詢參數回 422。以 = + - @、Tab、換行（含全形符號）開頭的文字欄前置單引號，避免公式注入。欄位：員工編號、姓名、僱用類型、在職、週起日、週迄日、班表狀態、班次數、排定分鐘數、排定時數（分鐘數換算，小數 2 位）、無法換算班次數、工時完整、每週工時上限、超過每週上限。沒有員工時只有標題列。不含任何薪資欄位。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV 檔案",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment；檔名只含固定文字與週起迄日（filename 與 UTF-8 filename*）",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "帶有查詢參數",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/pay-estimate": {
+      "post": {
+        "summary": "manager 以指定時薪估算目前班表的基本薪資",
+        "description": "班表來源為目前保存的單一工作區與其求解結果；僅 feasible 結果列入，其他狀態回傳零工時。班別時段僅支援「HH:MM–HH:MM」或「HH:MM-HH:MM」，結束早於開始視為跨日並整段計入開始日；自由文字時段無法換算，minutes 為 null 並計入 unparsed_shift_count，complete 為 false。不含加班、休息日、國定假日、夜間、休息時間扣除、月薪換算、勞健保與所得稅，見 excluded。時薪由請求提供、不保存；base_pay = scheduled_minutes × 時薪 ÷ 60，四捨五入至小數 2 位，total_base_pay 為各人四捨五入後加總。未提供時薪或含無法解析班別者 base_pay 為 null。時薪上限 100000 只為阻擋明顯錯誤輸入，不檢查基本工資。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayEstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayEstimateResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限、來源或 CSRF 不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "時薪格式錯誤或員工編號不在目前班表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/pay-estimate/export": {
+      "post": {
+        "summary": "manager 匯出含預估基本薪資的工時表（CSV）",
+        "description": "UTF-8（含 BOM）、逗號分隔、CRLF 換行的 CSV，Excel 可直接開啟；不是 .xlsx。期間固定為目前保存班表的一週，資料與 GET /api/reports/hours 相同（目前讀取工作區草稿班表，不是已發布版本）。帶任何查詢參數回 422。以 = + - @、Tab、換行（含全形符號）開頭的文字欄前置單引號，避免公式注入。欄位：員工編號、姓名、僱用類型、在職、週起日、週迄日、班表狀態、班次數、排定分鐘數、排定時數（分鐘數換算，小數 2 位）、無法換算班次數、工時完整、每週工時上限、超過每週上限、時薪、預估基本薪資（未含加班等加給）。時薪由請求提供、不保存；金額與 POST /api/reports/pay-estimate 相同，未提供時薪或含無法換算班別者金額空白。",
+        "security": [
+          {
+            "localSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayEstimateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "CSV 檔案",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment；檔名只含固定文字與週起迄日（filename 與 UTF-8 filename*）",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "請先登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "需要排班管理者權限、來源或 CSRF 不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "輸入過長",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "時薪格式錯誤、員工編號不在目前班表或帶有查詢參數",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次寫入",
+            "headers": {
+              "Retry-After": {
+                "description": "距離可重試的秒數",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/leave-requests": {
       "post": {
         "summary": "員工建立請假申請",
@@ -3464,6 +3928,362 @@
       }
     },
     "schemas": {
+      "StoreManagerRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StoreScheduleDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "required",
+          "assigned",
+          "available",
+          "shortage"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "assigned": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "沒有可行班表時為 null。"
+          },
+          "available": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "當日至少可排一個班別的人數；不含每週最多班數為 0 的員工。"
+          },
+          "shortage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
+      "StoreSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "version",
+          "published_at",
+          "recipient_count",
+          "read_count",
+          "unavailable_count",
+          "generated",
+          "required",
+          "assigned",
+          "shortage",
+          "coverage_percent",
+          "days"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "published",
+              "draft",
+              "not_created"
+            ]
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "recipient_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "read_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "unavailable_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "generated": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "assigned": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "shortage": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "coverage_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreScheduleDay"
+            }
+          }
+        }
+      },
+      "StoreOverview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "managers",
+          "staff_count",
+          "cross_store_staff_count",
+          "support_available_count",
+          "availability_missing_count",
+          "schedule"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ST-[0-9]{3,}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "managers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreManagerRef"
+            }
+          },
+          "staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cross_store_staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "support_available_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "availability_missing_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "主店兼職／工讀尚未報班人數；該週未設定報班期限時為 null。"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoreSchedule"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "非班表所屬門市為 null。"
+          }
+        }
+      },
+      "StoreSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "store_count",
+          "staff_count",
+          "cross_store_staff_count",
+          "stores_with_schedule_data",
+          "unpublished_count",
+          "average_coverage_percent"
+        ],
+        "properties": {
+          "store_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cross_store_staff_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stores_with_schedule_data": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unpublished_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "average_coverage_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "StoreOverviewList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "generated_at",
+          "scope",
+          "limitations",
+          "summary",
+          "stores"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "week_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "臺灣時間（+08:00）。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "own"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StoreSummary"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreOverview"
+            }
+          }
+        }
+      },
+      "StoreOverviewDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "generated_at",
+          "scope",
+          "limitations",
+          "store"
+        ],
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "week_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "臺灣時間（+08:00）。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "own"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreOverview"
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "required": [
@@ -5190,6 +6010,356 @@
           },
           "open": {
             "type": "boolean"
+          }
+        }
+      },
+      "HoursReportShift": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "shift",
+          "minutes"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "shift": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "無法解析的自由文字時段為 null"
+          }
+        }
+      },
+      "HoursReportItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "employment_type",
+          "active",
+          "shift_count",
+          "scheduled_minutes",
+          "unparsed_shift_count",
+          "weekly_hours_limit",
+          "exceeds_weekly_hours_limit",
+          "shifts"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^E-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "employment_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "正職",
+              "兼職",
+              "工讀",
+              null
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "shift_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scheduled_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分鐘數"
+          },
+          "unparsed_shift_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "weekly_hours_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 168
+          },
+          "exceeds_weekly_hours_limit": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoursReportShift"
+            }
+          }
+        }
+      },
+      "HoursReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "schedule_status",
+          "shift_types",
+          "items",
+          "totals",
+          "complete",
+          "excluded"
+        ],
+        "properties": {
+          "week_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "week_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "schedule_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "feasible",
+              "infeasible",
+              "unknown",
+              null
+            ]
+          },
+          "shift_types": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "time",
+                "minutes"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoursReportItem"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "worker_count",
+              "shift_count",
+              "scheduled_minutes",
+              "unparsed_shift_count"
+            ],
+            "properties": {
+              "worker_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "shift_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scheduled_minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "分鐘數"
+              },
+              "unparsed_shift_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "本預估尚未計算、待本人決定的規則清單"
+          }
+        }
+      },
+      "PayEstimateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hourly_rates"
+        ],
+        "properties": {
+          "hourly_rates": {
+            "type": "object",
+            "maxProperties": 100,
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^E-[0-9]{3,6}$"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "description": "員工編號對應每小時新臺幣整數金額；可只提供部分員工"
+          }
+        }
+      },
+      "PayEstimateItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name",
+          "scheduled_minutes",
+          "unparsed_shift_count",
+          "hourly_rate",
+          "base_pay"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^E-[0-9]{3,6}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scheduled_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分鐘數"
+          },
+          "unparsed_shift_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hourly_rate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "base_pay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          }
+        }
+      },
+      "PayEstimateResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "week_start",
+          "week_end",
+          "schedule_status",
+          "items",
+          "total_base_pay",
+          "missing_rates",
+          "complete",
+          "excluded"
+        ],
+        "properties": {
+          "week_start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "week_end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "schedule_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "feasible",
+              "infeasible",
+              "unknown",
+              null
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayEstimateItem"
+            }
+          },
+          "total_base_pay": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "missing_rates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^E-[0-9]{3,6}$"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "本預估尚未計算、待本人決定的規則清單"
           }
         }
       },

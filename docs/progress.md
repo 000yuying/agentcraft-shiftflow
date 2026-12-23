@@ -221,6 +221,26 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。2026-12-21 主機已接入、手動部署 dev 成功，暫緩條件解除，開 PR 待審查。 詳見 [任務紀錄](ai/SHIFT-S069.md)。
 
+## SHIFT-S032 工時與薪資預估報表後端（2026-12-22）
+
+新增 `GET /api/reports/hours`（目前保存週班表的每人班次與排定分鐘數）與 `POST /api/reports/pay-estimate`（請求帶入時薪 × 排定工時的基本薪資，時薪不保存），限 manager，沿用登入、同來源、CSRF 與寫入限流；OpenAPI 只新增。班別時段只解析 `HH:MM–HH:MM`（與前端 `shiftHours()` 同規則並實測比對），自由文字回報無法解析、不猜時數。加班、休息日、國定假日、夜間、休息扣除、月薪換算與取整均未計算，列為待本人決定。無新增資料表、套件或遷移。後端全套 181 passed、1 failed（本工作樹未安裝 `frontend/node_modules`，與本次無關）；新測試 36 項通過；兩項規範檢查通過。未 commit、push；Portal 全域進度待派工者同步。詳見 [任務紀錄](ai/SHIFT-S032.md)。
+
+## SHIFT-S062 匯出給會計的工時表後端（2026-12-23）
+
+疊在 SHIFT-S032（PR #28，需先合併）。新增 `GET /api/reports/hours/export` 與 `POST /api/reports/pay-estimate/export`，輸出 Excel 可直接開啟的 CSV（UTF-8 BOM），工時與金額沿用報表計算，限 manager，含公式注入防護；OpenAPI 只新增，無新增依賴、資料表或遷移。後端全套 239 passed、前端 83 passed。限制：讀取草稿班表（非已發布版本）、沒有門市範圍（與報表一致）、非 `.xlsx`。待 Code Review；Portal 全域進度待派工者同步。詳見 [任務紀錄](ai/SHIFT-S062.md)。
+
+## SHIFT-S034 總部多店總覽後端（2026-12-22）
+
+新增門市編號與總部授權資料表、`GET /api/stores/overview` 及 `/api/stores/{store_id}/overview`；總部授權帳號可查全部門市，管理者只能查自己的主店。現行班表只有一份，須以 `python -m app.store_cli schedule-store` 指定所屬門市。沒有 Alembic migration（head `0001`）。後端 177、前端 83 項測試通過，規範檢查通過。未做瀏覽器驗收，未 commit、push。待決定事項與限制見 [任務紀錄](ai/SHIFT-S034.md)。
+
+## SHIFT-S034 審查修正：每日可排人數（2026-12-23）
+
+每週最多班數為 0 的員工不再算進每日可排人數，與求解器一致（PR #31 審查意見，已重現）。後端 178、前端 83 項測試通過，規範檢查通過。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S034.md)。
+
+## SHIFT-S075 整合（2026-12-23）
+
+- 整合 PR #28、#31、#34：工時、薪資與多店總覽。
+
 ## SHIFT-S020 後端：員工報假（2026-12-22）
 
 新增 `/api/leave-requests` 一組 API：員工建立（單日、五種假別、整天／上下半天、說明）、查詢、本人撤回待審申請，以及附件上傳與下載（JPEG／PNG／PDF，檔頭驗證，5 MiB、每筆 5 個）；管理者可查全部與下載，不能代操作。新增 `leave_requests`、`leave_attachments` 兩表並納入示範重置。OpenAPI 同步新增，核准／退回屬 SHIFT-S024、前端屬 SHIFT-S021，皆未做。待人決定事項（多日、餘額與證明、過去日期、核准後撤回、刪附件等）與取捨見 [任務紀錄](ai/SHIFT-S020.md)。未 commit、push。
