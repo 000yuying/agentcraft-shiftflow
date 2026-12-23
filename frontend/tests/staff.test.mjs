@@ -65,6 +65,12 @@ test('停用列表與詳細狀態依 API；邀請狀態不宣稱已發送',async
  await t.s.pick(t.s.filtered.value[0]);let output=await t.render();assert.match(output,/此員工帳號已停用/);assert.match(output,/恢復帳號/);
  t.s.filter.value='邀請中';await t.s.pick(t.s.filtered.value[0]);output=await t.render();assert.match(output,/尚未提供邀請發送/);
 });
+test('首次載入顯示骨架；已有名單時重新讀取不換成骨架',async()=>{
+ const t=await setup();const release=t.defer('/api/staff');const again=t.s.load();
+ let output=await t.render();assert.doesNotMatch(output,/staff-loading/);assert.doesNotMatch(output,/class="staff-roster"[^>]*display:none/);assert.match(output,/data-staff-code="E-001"/);
+ release({items:t.records});await again;
+ t.s.items.value=[];t.s.loading.value=true;output=await t.render();assert.match(output,/staff-loading/);assert.match(output,/display:none/);
+});
 test('搜尋無結果、空名單與載入失敗有不同提示',async()=>{
  const t=await setup();t.s.query.value='不存在';assert.match(await t.render(),/清除搜尋與篩選/);
  t.records.splice(0);await t.s.back();await t.s.load();assert.match(await t.render(),/新增第一位員工/);
