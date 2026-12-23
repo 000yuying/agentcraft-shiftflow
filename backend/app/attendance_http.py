@@ -25,14 +25,18 @@ def install(app):
     @app.post('/api/attendance/punch', status_code=201)
     async def post_punch(request: Request):
         try:
+            key = request.headers.get('idempotency-key')
+            if key is not None and not attendance.REQUEST_KEY.fullmatch(key):
+                return JSONResponse({'error': '打卡識別碼格式不正確。'}, status_code=422)
             value = attendance.PunchWrite.model_validate_json(await read_body(request))
             with database() as db:
                 db.execute('BEGIN IMMEDIATE')
                 code = own(db, request.state.user)
-                punch_id = attendance.punch(db, code, value)
+                punch_id = attendance.punch(db, code, value, key)
                 row = db.execute('SELECT * FROM punches WHERE id=?', (punch_id,)).fetchone()
                 row_in = row if row['kind'] == 'in' else db.execute('SELECT * FROM punches WHERE id=?', (row['pair_id'],)).fetchone()
-                row_out = row if row['kind'] == 'out' else None
+                # 重送上班請求時可能已下班，一併帶出目前的下班紀錄。
+                row_out = db.execute('SELECT * FROM punches WHERE pair_id=?', (row_in['id'],)).fetchone()
                 return attendance.evaluate(row_in, row_out, attendance.now())
         except BodyTooLarge:
             return JSONResponse({'error': '輸入超過 128 KiB'}, status_code=413)

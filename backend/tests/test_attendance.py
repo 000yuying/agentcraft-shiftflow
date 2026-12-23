@@ -1,5 +1,6 @@
 """SHIFT-S022：員工打卡的真實 SQLite 寫入、班表比對、權限與契約。"""
 import json
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 import pytest
@@ -188,3 +189,144 @@ def test_openapi_matches_models_and_responses(world):
     assert set(daily) == set(schemas['AttendanceDailyResult']['properties'])
     assert all(set(r) == set(schemas['AttendanceDailyRecord']['properties']) for r in daily['items'])
     assert {s['properties']['status']['enum'][i] for s in [schemas['AttendanceRecord']] for i in range(9)} >= {record['status']}
+
+
+def set_types(times):
+    """直接改寫已保存工作區的班別時間文字（該欄位允許自由文字）。"""
+    with auth.database() as db:
+        data = json.loads(db.execute('SELECT data FROM workspace WHERE id=1').fetchone()[0])
+        for item in data['types']:
+            item['time'] = times.get(item['name'], item['time'])
+        db.execute('UPDATE workspace SET data=? WHERE id=1', (json.dumps(data, ensure_ascii=False),))
+
+
+@pytest.mark.parametrize('text', ['99:00–15:00', '07:60–15:00', '07:00–24:00', '07:00–15:99', '依現場公告'])
+def test_unreadable_shift_time_is_skipped_without_breaking_others(world, text):
+    manager, employee, _, clock = world
+    set_types({'早班': text})
+    rows = manager.get(f'/api/attendance?date={DAY}')
+    assert rows.status_code == 200 and [r['shift']['type'] for r in rows.json()['items']] == ['晚班']
+    me = employee.get('/api/attendance/me')
+    assert me.status_code == 200 and me.json()['next_shift']['type'] == '晚班'
+    # 對應不到可比對的班別仍可打卡；同一天時間正確的晚班照常比對。
+    first = punch(employee, clock, '2026-12-07 07:06', 'in')
+    assert first.status_code == 201 and first.json()['status'] == 'unscheduled'
+    assert punch(employee, clock, '2026-12-07 15:00', 'out').status_code == 201
+    late = punch(employee, clock, '2026-12-07 23:06', 'in')
+    assert late.status_code == 201 and late.json()['shift']['type'] == '晚班' and late.json()['late_minutes'] == 6
+
+
+def keyed(client, clock, when, key, kind, **extra):
+    clock['now'] = at(when)
+    return client.post('/api/attendance/punch', json={'kind': kind, **extra}, headers={'Idempotency-Key': key})
+
+
+def count():
+    with auth.database() as db:
+        return db.execute('SELECT count(*) FROM punches').fetchone()[0]
+
+
+def test_resent_out_punch_does_not_close_the_next_record(world):
+    _, employee, _, clock = world
+    assert keyed(employee, clock, '2026-12-07 07:00', 'in-0000001', 'in').status_code == 201
+    done = keyed(employee, clock, '2026-12-07 12:00', 'out-0000001', 'out')
+    assert done.status_code == 201
+    again = keyed(employee, clock, '2026-12-07 13:00', 'in-0000002', 'in').json()
+    # 第一次下班的回應遺失，員工再次上班後裝置才重送。
+    replay = keyed(employee, clock, '2026-12-07 13:05', 'out-0000001', 'out')
+    assert replay.status_code == 201 and replay.json() == done.json()
+    assert count() == 3
+    state = employee.get('/api/attendance/me').json()
+    assert state['state'] == 'working'
+    assert next(i for i in state['items'] if i['id'] == again['id'])['out_at'] is None
+
+
+def test_resent_in_punch_returns_same_record_even_after_out(world):
+    _, employee, _, clock = world
+    first = keyed(employee, clock, '2026-12-07 07:06', 'in-0000001', 'in')
+    replay = keyed(employee, clock, '2026-12-07 07:08', 'in-0000001', 'in')
+    assert replay.status_code == 201 and replay.json() == first.json() and count() == 1
+    done = keyed(employee, clock, '2026-12-07 15:00', 'out-0000001', 'out').json()
+    # 已下班後重送上班：不新增上班，回傳同一筆的目前內容。
+    assert keyed(employee, clock, '2026-12-07 15:10', 'in-0000001', 'in').json() == done
+    assert count() == 2 and employee.get('/api/attendance/me').json()['state'] == 'idle'
+
+
+def test_resend_after_offline_window_still_returns_record(world):
+    _, employee, _, clock = world
+    sent = {'client_time': '2026-12-07T07:00:00+08:00'}
+    first = keyed(employee, clock, '2026-12-07 07:10', 'in-0000001', 'in', **sent).json()
+    late = keyed(employee, clock, '2026-12-08 12:00', 'in-0000001', 'in', client_time='2026-12-06T23:00:00Z')
+    assert late.status_code == 201 and late.json()['id'] == first['id'] and count() == 1
+
+
+def test_same_key_with_different_content_conflicts(world):
+    _, employee, _, clock = world
+    sent = {'client_time': '2026-12-07T07:00:00+08:00'}
+    assert keyed(employee, clock, '2026-12-07 07:10', 'in-0000001', 'in', **sent).status_code == 201
+    for kind, extra in (('out', sent), ('in', {}), ('in', {'client_time': '2026-12-07T07:01:00+08:00'})):
+        response = keyed(employee, clock, '2026-12-07 07:11', 'in-0000001', kind, **extra)
+        assert response.status_code == 409 and '識別碼' in response.json()['error']
+    assert count() == 1
+
+
+def test_rejected_punch_does_not_consume_key(world):
+    _, employee, _, clock = world
+    assert keyed(employee, clock, '2026-12-07 07:00', 'shared-0001', 'out').status_code == 409
+    assert keyed(employee, clock, '2026-12-07 07:01', 'shared-0001', 'in').status_code == 201
+
+
+@pytest.mark.parametrize('key', ['', 'short', 'x' * 129, 'has space 1', 'semi;colon1'])
+def test_invalid_key_writes_nothing(world, key):
+    _, employee, _, clock = world
+    response = keyed(employee, clock, '2026-12-07 07:00', key, 'in')
+    assert response.status_code == 422 and '識別碼' in response.json()['error'] and count() == 0
+
+
+def test_key_is_scoped_to_the_employee(world):
+    manager, employee, code, clock = world
+    other = manager.post('/api/staff', json={**manager.get('/api/staff/' + code).json(), 'code': None, 'name': '另一位員工',
+                                           'account_username': None, 'account_status': 'unlinked'}).json()
+    value = attendance.PunchWrite(kind='in')
+    mine = keyed(employee, clock, '2026-12-07 07:00', 'in-0000001', 'in').json()
+    with auth.database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        theirs = attendance.punch(db, other['code'], value, 'in-0000001')
+    assert theirs != mine['id'] and count() == 2
+
+
+def test_database_rejects_duplicate_key(world):
+    with auth.database() as db:
+        row = "INSERT INTO punch_requests(code,request_key,kind,punch_id) VALUES ('E-001','in-0000001','in',?)"
+        db.execute(row, (1,))
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute(row, (2,))
+
+
+def test_old_database_upgrades_and_keeps_punches(world):
+    _, employee, code, clock = world
+    punch(employee, clock, '2026-12-07 07:00', 'in')
+    with auth.database() as db:  # 回到沒有識別碼資料表的舊版，並保留既有打卡
+        db.execute('DROP TABLE punch_requests')
+        before = [tuple(r) for r in db.execute('SELECT * FROM punches')]
+    assert keyed(employee, clock, '2026-12-07 15:00', 'out-0000001', 'out').status_code == 201
+    with auth.database() as db:
+        assert [tuple(r) for r in db.execute('SELECT * FROM punches ORDER BY id')][:1] == before
+    assert keyed(employee, clock, '2026-12-07 15:01', 'out-0000001', 'out').status_code == 201 and count() == 2
+
+
+def test_demo_reset_clears_request_keys(world, monkeypatch):
+    _, employee, _, clock = world
+    keyed(employee, clock, '2026-12-07 07:00', 'in-0000001', 'in')
+    monkeypatch.setenv('SHIFTFLOW_DEMO_MODE', 'true')
+    monkeypatch.setenv(demo.PASSWORD_ENV, 'x' * 16)
+    demo.reset()
+    with auth.database() as db:
+        assert db.execute('SELECT count(*) FROM punch_requests').fetchone()[0] == 0
+
+
+def test_openapi_declares_optional_key():
+    spec = json.loads(Path('contracts/openapi.json').read_text())
+    header = next(p for p in spec['paths']['/api/attendance/punch']['post']['parameters'] if p['name'] == 'Idempotency-Key')
+    assert header['in'] == 'header' and header['required'] is False
+    assert header['schema'] == {'type': 'string', 'pattern': attendance.REQUEST_KEY.pattern}

@@ -220,3 +220,5 @@ SHIFT-S036 帳號停用防護補強：拒絕停用目前登入者自己連結的
 ## SHIFT-S022 後端員工打卡（2026-12-22）
 
 新增 `POST /api/attendance/punch`、`GET /api/attendance/me`、`GET /api/attendance`（管理者單日比對）：員工上下班打卡並與班表比對遲到早退，支援離線補傳時間；新增 `punches` 表並納入示範重置。新測試 21 項通過；全套後端 166 passed、1 failed（`test_ui_and_local_vue_available`，因工作樹缺 `frontend/node_modules`，與本任務無關）；兩項規範檢查通過。班表來源尚未區分草稿與發布，待 SHIFT-S030；遲到寬限等 9 項待決定。未 commit、push。詳見 [任務紀錄](ai/SHIFT-S022.md)。
+
+2026-12-23 審查修正：無法解析的班別時間不再讓打卡與當日查詢失敗；打卡支援選填的 `Idempotency-Key`，重送回傳原紀錄、內容不同回 409（新增 `punch_requests` 表，舊資料庫自動補建）。未帶識別碼時仍無法辨識重送。後端全套 208 passed（含臨時 PostgreSQL）、前端 83 passed。未 commit、push。

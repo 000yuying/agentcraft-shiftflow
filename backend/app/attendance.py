@@ -21,10 +21,11 @@ MAX_OFFLINE_HOURS = 24       # 離線補傳的 client_time 最多可早於伺服
 FUTURE_SKEW_MINUTES = 5      # client_time 可晚於伺服器時間的時鐘誤差
 MAX_RANGE_DAYS = 62
 TIME_RANGE = re.compile(r'^(\d{2}):(\d{2})\s*[–\-]\s*(\d{2}):(\d{2})$')
+REQUEST_KEY = re.compile(r'^[A-Za-z0-9._-]{8,128}$')  # Idempotency-Key 格式，UUID 可直接使用
 
 
 class Conflict(ValueError):
-    """打卡順序不合法（重複上班、沒有上班就下班）。"""
+    """打卡順序不合法（重複上班、沒有上班就下班），或同一識別碼的內容不同。"""
 
 
 class PunchWrite(Record):
@@ -44,8 +45,20 @@ def _iso(value):
     return value.astimezone(TAIPEI).isoformat() if value else None
 
 
+def parse_range(text):
+    """班別時間文字轉為（開始, 結束）；該欄位是自由文字，格式或時分超出範圍時回傳 None。"""
+    m = TIME_RANGE.match(text.strip())
+    if not m:
+        return None
+    h1, m1, h2, m2 = map(int, m.groups())
+    try:
+        return time(h1, m1), time(h2, m2)
+    except ValueError:
+        return None
+
+
 def shifts_for(db, code, day):
-    """某員工在臺灣日期 day 的班別清單（依開始時間排序）。
+    """某員工在臺灣日期 day 的班別清單（依開始時間排序）；時間無法解析的班別不可比對，略過。
 
     目前讀工作區最新排班結果（尚未區分草稿與發布，等 SHIFT-S030）。
     """
@@ -55,18 +68,17 @@ def shifts_for(db, code, day):
     data, result = json.loads(row['data']), json.loads(row['result'])
     if result.get('status') != 'feasible':
         return []
-    clocks = {t['name']: TIME_RANGE.match(t['time'].strip()) for t in data['types']}
+    clocks = {t['name']: parse_range(t['time']) for t in data['types']}
     found = {}
     for a in result.get('assignments', []):
         if a.get('date') != day.isoformat() or code not in a['worker_ids']:
             continue
         name = a['shift_id'][11:]
-        m = clocks.get(name)
-        if not m:
+        clock = clocks.get(name)
+        if not clock:
             continue
-        h1, m1, h2, m2 = map(int, m.groups())
-        start = datetime.combine(day, time(h1, m1), TAIPEI)
-        end = datetime.combine(day, time(h2, m2), TAIPEI)
+        start = datetime.combine(day, clock[0], TAIPEI)
+        end = datetime.combine(day, clock[1], TAIPEI)
         if end <= start:
             end += timedelta(days=1)
         found[name] = {'date': day.isoformat(), 'type': name, 'start': start, 'end': end}
@@ -92,8 +104,27 @@ def effective_time(value, received):
     return client
 
 
-def punch(db, code, value):
-    """在呼叫者 BEGIN IMMEDIATE 交易內寫入一筆打卡，回傳該筆資料。"""
+def punch(db, code, value, request_key=None):
+    """在呼叫者 BEGIN IMMEDIATE 交易內寫入一筆打卡，回傳該筆編號。
+
+    帶 request_key 時，同一員工重送相同內容會回傳第一次寫入的編號，不再新增。
+    先查識別碼再驗證時間與順序，回應遺失後即使狀態已改變或超過補傳時間，仍找得到原紀錄。
+    """
+    if request_key is None:
+        return _write(db, code, value)
+    client_time = value.client_time and value.client_time.astimezone(timezone.utc).isoformat()
+    sent = db.execute('SELECT * FROM punch_requests WHERE code=? AND request_key=?', (code, request_key)).fetchone()
+    if sent:
+        if (sent['kind'], sent['client_time']) != (value.kind, client_time):
+            raise Conflict('同一打卡識別碼已用於不同內容，請改用新的識別碼。')
+        return sent['punch_id']
+    punch_id = _write(db, code, value)
+    db.execute('INSERT INTO punch_requests(code,request_key,kind,client_time,punch_id) VALUES (?,?,?,?,?)',
+               (code, request_key, value.kind, client_time, punch_id))
+    return punch_id
+
+
+def _write(db, code, value):
     received = now()
     at = effective_time(value, received)
     last = db.execute('SELECT * FROM punches WHERE code=? ORDER BY punched_at DESC, id DESC LIMIT 1', (code,)).fetchone()
