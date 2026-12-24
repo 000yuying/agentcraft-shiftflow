@@ -341,5 +341,5 @@ def test_publication_keeps_what_the_manager_confirmed(clients):
     manager, _, _ = clients
     body = draft(manager)
     value = manager.post(BASE, json=body).json()
-    assert value['confirm_token'] == body.get('confirm_token')
-    assert 'confirm_token' not in value['snapshot']
+    assert bool(value['confirmed_items']) == ('confirm_token' in body)
+    assert 'confirmed_items' not in value['snapshot']

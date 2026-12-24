@@ -105,11 +105,11 @@ def publication(db, week, version):
     if not row:
         raise LookupError()
     snapshot = json.loads(row['snapshot'])
-    confirm_token = snapshot.pop('confirm_token', None)
+    confirmed = snapshot.pop('confirmed_items', [])
     recipients = [dict(r) for r in db.execute('SELECT code,status,read_at FROM publication_recipients WHERE publication_id=? ORDER BY code', (row['id'],))]
     return {'week_start': row['week_start'], 'version': row['version'], 'revision': row['revision'],
             'published_at': row['published_at'], 'published_by': row['actor'],
-            'latest_version': latest_version(db, week), 'confirm_token': confirm_token,
+            'latest_version': latest_version(db, week), 'confirmed_items': confirmed,
             'snapshot': snapshot, 'recipients': recipients, 'limitations': LIMITATIONS}
 
 
@@ -137,7 +137,7 @@ def publish(db, week, value, actor):
         raise Conflict('有需要確認的項目，請重新檢查並逐項確認後再發布。')
     at = datetime.now(timezone.utc).isoformat()
     # 一併留下店長確認過的內容，發布後才分得出哪些是新狀況；不計入 revision。
-    stored = {**snapshot, 'confirm_token': check['confirm_token']}
+    stored = {**snapshot, 'confirmed_items': [{k: i[k] for k in ('id', 'title', 'detail')} for i in check['items'] if i['level'] == 'warn']}
     cursor = db.execute('INSERT INTO publications(week_start,version,revision,snapshot,published_at,actor) VALUES (?,?,?,?,?,?)',
                         (week.isoformat(), value.expected_version + 1, revision, encoded(stored), at, actor))
     for w in snapshot['workers']:

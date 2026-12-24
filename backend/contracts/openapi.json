@@ -5757,7 +5757,7 @@
           "recipients",
           "limitations",
           "latest_version",
-          "confirm_token"
+          "confirmed_items"
         ],
         "properties": {
           "week_start": {
@@ -5798,12 +5798,29 @@
             "minimum": 1,
             "description": "該週目前最新版本；大於 version 表示這份已被取代"
           },
-          "confirm_token": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "發布時店長已確認內容的識別碼；沒有需確認項目或舊紀錄為 null"
+          "confirmed_items": {
+            "type": "array",
+            "description": "發布時店長確認過的項目；舊紀錄為空陣列",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "title",
+                "detail"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },

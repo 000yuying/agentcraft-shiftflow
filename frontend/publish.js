@@ -74,8 +74,8 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
       const days = computed(() => weekDays(props.start));
       const published = computed(() => !!draft.value && latest.value?.revision === draft.value.revision);
       // 發布時確認過的內容沒有變，就不再提醒；有變動時照實顯示，不因為已發布就當作通過。
-      const accepted = computed(() => published.value && latest.value.confirm_token === draft.value.check.confirm_token);
-      const settled = (item) => item.level === "ok" || (item.level === "warn" && (accepted.value || confirmed.value.includes(item.id)));
+      const accepted = (item) => published.value && latest.value.confirmed_items.some((c) => c.id === item.id && c.title === item.title && c.detail === item.detail);
+      const settled = (item) => item.level === "ok" || (item.level === "warn" && (accepted(item) || confirmed.value.includes(item.id)));
       const done = computed(() => items.value.filter(settled).length);
       const blocked = computed(() => draft.value?.check.counts.block ?? 0);
       const pending = computed(() => items.value.filter((i) => i.level === "warn" && !settled(i)));
@@ -157,7 +157,7 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
       <section class="mine-page" aria-label="我的班表">
         <p v-if="loading" role="status" aria-busy="true">正在載入我的班表…</p>
         <div v-if="failure" role="alert" class="card publish-failure"><p>{{failure}}</p><p class="muted">如果帳號還沒連結員工資料，請店長到「員工」頁設定。</p><button @click="load()" :disabled="loading">重新載入</button></div>
-        <div v-else-if="!loading&&!weeks.length" class="card empty"><h2>還沒有發布給你的班表</h2><p class="muted">店長發布後會出現在這裡。</p></div>
+        <div v-else-if="!loading&&!weeks.length" class="card empty"><p v-if="message" role="alert" class="alert">{{message}}</p><h2>還沒有發布給你的班表</h2><p class="muted">店長發布後會出現在這裡。</p></div>
         <template v-if="record">
           <label v-if="weeks.length>1" class="mine-week">選擇週次<select :value="week" @change="load($event.target.value)" :disabled="loading"><option v-for="w in weeks" :key="w" :value="w">{{label(w)}}</option></select></label>
           <div class="card mine-summary"><div><small class="muted">{{record.code}}</small><h2>{{label(record.week_start)}} · {{record.shifts.length}} 班{{hours===null?'':' '+hours+' 小時'}}</h2><small class="muted">第 {{record.version}} 版，{{time(record.published_at)}} 發布</small></div><span v-if="notice&&!notice.read_at" class="publish-badge ok">新發布</span></div>
@@ -215,7 +215,9 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
         } catch (e) {
           // 店長可能剛發布新版；重新載入讓員工看到要確認的是哪一版。
           await load(target.week_start);
-          if (!failure.value && !notice.value?.read_at) message.value = e.message;
+          if (failure.value) return;
+          if (week.value !== target.week_start) message.value = `${label(target.week_start)} 的班表已更新，那一週已經沒有排你的班。`;
+          else if (!notice.value?.read_at) message.value = e.message;
         } finally {
           saving.value = false;
         }

@@ -14,7 +14,7 @@ function draftOf(items,revision='a'.repeat(64),token='b'.repeat(64)) {
   return {week_start:START,latest_version:0,revision,limitations:[],check:{status:'ok',can_publish:!count('block'),counts:{ok:count('ok'),warn:count('warn'),block:count('block')},confirm_token:count('warn')?token:null,items,not_checked:['每月加班時數上限']},
     snapshot:{types,workers:[{code:'E-001',name:'林沐晴'}],result:{assignments:[{shift_id:START+'_早班',date:START,worker_ids:['E-001']}]}}};
 }
-const published=(draft,version=1)=>({version,revision:draft.revision,published_at:'2026-12-04T08:05:00Z',published_by:'店長',latest_version:version,confirm_token:draft.check.confirm_token,snapshot:draft.snapshot,recipients:[{code:'E-001',status:'recorded',read_at:null},{code:'E-002',status:'unavailable',read_at:null}]});
+const published=(draft,version=1)=>({version,revision:draft.revision,published_at:'2026-12-04T08:05:00Z',published_by:'店長',latest_version:version,confirmed_items:draft.check.items.filter(i=>i.level==='warn').map(({id,title,detail})=>({id,title,detail})),snapshot:draft.snapshot,recipients:[{code:'E-001',status:'recorded',read_at:null},{code:'E-002',status:'unavailable',read_at:null}]});
 function open(name,routes,props={}) {
   const calls=[];
   const api=async(path,body,method)=>{calls.push({path,body,method});const value=routes[path+(body?' '+(method??'POST'):'')];if(value instanceof Error)throw value;return structuredClone(typeof value==='function'?value(body):value);};
@@ -89,6 +89,17 @@ test('發布後出現新的請假衝突時不顯示為通過；內容沒變則�
   t.routes[BASE+'/draft?source=workspace']=draftOf([warn,item('leave_full','block',{worker_code:'E-001',dates:[START]})]);await t.s.load();
   assert.equal(t.s.published.value,true);assert.equal(t.s.alerts.value,1);assert.match(t.s.statusText.value,/發布後有 1 項狀況/);
   const html=await t.render();assert.match(html,/回週班表/);assert.match(html,/再發布一次新版本/);assert.match(html,/1 \/ 2 通過/);
+});
+test('其中一項警示消失後，先前確認過的其他警示不會變成新狀況',async()=>{
+  const kept=item('rest_interval','warn',{worker_code:'E-001'}),gone=item('leave_pending','warn',{worker_code:'E-002'}),t=manager([kept,gone],{[BASE]:{items:[published(draftOf([kept,gone]))]}});await tick();
+  t.routes[BASE+'/draft?source=workspace']=draftOf([kept],undefined,'f'.repeat(64));await t.s.load();
+  assert.equal(t.s.published.value,true);assert.equal(t.s.alerts.value,0);
+  t.routes[BASE+'/draft?source=workspace']=draftOf([{...kept,detail:'內容不同'}],undefined,'f'.repeat(64));await t.s.load();assert.equal(t.s.alerts.value,1);
+});
+test('確認舊版時已被移出那一週：說明是哪一週，不顯示成別週的訊息',async()=>{
+  const next='2026-12-14';
+  const t=open('minePage',{'/api/notifications':inbox([note(1,START,1)]),[BASE+'/mine']:own(START,1),[`/api/publications/${next}/mine`]:own(next,1),'/api/notifications/1/read PUT':()=>{t.routes['/api/notifications']=inbox([note(1,START,1)],[next]);throw Error('班表已更新，請重新確認。');}});await tick();await tick();
+  await t.s.acknowledge();assert.equal(t.s.week.value,next);assert.match(t.s.message.value,/12\/07 – 12\/13 的班表已更新，那一週已經沒有排你的班/);
 });
 test('發布成功但沒收到回應時，不留下錯誤訊息',async()=>{
   const t=manager([item('coverage','ok')]);await tick();
