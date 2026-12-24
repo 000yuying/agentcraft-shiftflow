@@ -46,7 +46,7 @@ def install(app, frontend):
     @app.middleware('http')
     async def protect(request: Request, call_next):
         path = request.url.path
-        protected = path == '/' or path.startswith(('/api/publications', '/api/notifications', '/api/availability', '/api/reports', '/api/leave-requests', '/api/attendance')) or (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) or path in ('/api/auth/me', '/api/auth/logout')
+        protected = path == '/' or path.startswith(('/api/publications', '/api/notifications', '/api/availability', '/api/reports', '/api/leave-requests', '/api/attendance', '/api/leave-rules')) or (path.startswith('/api/schedules') or (path == '/api/workspace' or path.startswith('/api/staff'))) or path in ('/api/auth/me', '/api/auth/logout')
         user = None
         protected = protected or path.startswith('/api/stores')
         if protected:
