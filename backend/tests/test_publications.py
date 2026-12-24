@@ -35,7 +35,10 @@ def draft(manager, source='workspace'):
     r = manager.get(BASE + '/draft', params={'source': source})
     assert r.status_code == 200, r.text
     d = r.json()
-    return {'source': source, 'revision': d['revision'], 'expected_version': d['latest_version']}
+    value = {'source': source, 'revision': d['revision'], 'expected_version': d['latest_version']}
+    if d['check']['confirm_token']:
+        value['confirm_token'] = d['check']['confirm_token']
+    return value
 
 
 def test_versions_retry_modification_and_read(clients):

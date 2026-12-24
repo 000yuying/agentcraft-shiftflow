@@ -89,6 +89,16 @@ def previous_publication(db, week):
     return publications.publication(db, previous, version) if version else None
 
 
+def collect_previous(published, week, into):
+    """把上一週發布版靠近本週的班次併入清單。"""
+    snapshot, earlier = published['snapshot'], {}
+    collect(snapshot['result']['assignments'], snapshot['types'], 'previous', earlier)
+    for code, shifts in earlier.items():
+        # 更早的班次最晚也在本週開始前一天以上就結束，不影響本週交界。
+        near = [s for s in shifts if s['date'] >= (week - timedelta(days=2)).isoformat()]
+        into.setdefault(code, []).extend(near)
+
+
 def report(db):
     """讀取目前工作區班表與上一週發布版；沒有工作區或可行班表時丟 LookupError。"""
     data, result = staff.migrate(db)
@@ -101,12 +111,7 @@ def report(db):
     collect(result.get('assignments', []), data['types'], 'current', worked)
     published = previous_publication(db, week)
     if published:
-        snapshot, earlier = published['snapshot'], {}
-        collect(snapshot['result']['assignments'], snapshot['types'], 'previous', earlier)
-        for code, shifts in earlier.items():
-            # 更早的班次最晚也在本週開始前一天以上就結束，不影響本週交界。
-            near = [s for s in shifts if s['date'] >= (week - timedelta(days=2)).isoformat()]
-            worked.setdefault(code, []).extend(near)
+        collect_previous(published, week, worked)
     people = {w['code']: w for w in staff.records(db)}
     items = []
     for worker in data['workers']:

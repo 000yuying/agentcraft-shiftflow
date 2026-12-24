@@ -1975,7 +1975,7 @@
             }
           }
         },
-        "description": "僅 manager 可查閱完整候選、版本清單與歷史快照；啟用且連結員工由 mine 端點讀本人指定週最新發布版。僅驗證既有排班限制，未提供勞動法規檢查。"
+        "description": "僅 manager 可查閱完整候選。check 為發布前檢查清單：連續上班天數、兩班間隔（含上一週發布版）、請假衝突與同名員工；未提供的規則列在 not_checked，不代表班表已符合勞動法規。"
       }
     },
     "/api/publications/{week_start}": {
@@ -2190,7 +2190,7 @@
             }
           }
         },
-        "description": "僅 manager 可發布；驗證系統既有排班限制，通過即可正式發布。未檢查工時、休息、勞動法規、請假與假日，回應 limitations 明示範圍。提交 source、revision、expected_version；草稿或版號衝突及違反既有限制回 409。相同請求或內容重送不新增版本／通知。通知班表 workers 全員（含零班者），啟用且連結有效帳號者 recorded，其餘 unavailable；僅系統內、不補發、不撤回。員工由 mine 查本人最新發布版；既有草稿 API 權限未變。"
+        "description": "僅 manager 可發布；伺服器重新驗證排班限制並重算發布前檢查：有 block 項目回 409；有 warn 項目時，confirm_token 須與最新檢查結果相同，否則回 409。未檢查的範圍見 limitations。提交 source、revision、expected_version，必要時加 confirm_token；草稿或版號衝突及違反既有限制回 409。相同請求或內容重送不新增版本／通知。通知班表 workers 全員（含零班者），啟用且連結有效帳號者 recorded，其餘 unavailable；僅系統內、不補發、不撤回。員工由 mine 查本人最新發布版；既有草稿 API 權限未變。"
       }
     },
     "/api/publications/{week_start}/versions/{version}": {
@@ -5609,6 +5609,19 @@
             "minimum": 0,
             "title": "Expected Version",
             "type": "integer"
+          },
+          "confirm_token": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Confirm Token"
           }
         },
         "required": [
@@ -5803,6 +5816,7 @@
           "latest_version",
           "revision",
           "snapshot",
+          "check",
           "limitations"
         ],
         "properties": {
@@ -5825,6 +5839,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "check": {
+            "$ref": "#/components/schemas/PublicationCheck"
           }
         }
       },
@@ -7293,6 +7310,124 @@
             "items": {
               "$ref": "#/components/schemas/RestIntervalItem"
             }
+          }
+        }
+      },
+      "PublicationCheckItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "rule",
+          "level",
+          "title",
+          "detail",
+          "worker_code",
+          "dates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "description": "規則代碼，例如 coverage、rest_day、rest_interval、rest_interval_unknown、leave、leave_full、leave_am、leave_pm、same_name。"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "block"
+            ],
+            "description": "ok 通過；warn 須由管理者確認；block 必須修正，不能發布。"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "worker_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      },
+      "PublicationCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "can_publish",
+          "counts",
+          "confirm_token",
+          "items",
+          "not_checked"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "block"
+            ]
+          },
+          "can_publish": {
+            "type": "boolean"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ok",
+              "warn",
+              "block"
+            ],
+            "properties": {
+              "ok": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "warn": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "block": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "confirm_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "綁定目前所有 warn 項目的內容；沒有需確認的項目時為 null。發布時原樣帶回表示已確認。"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicationCheckItem"
+            }
+          },
+          "not_checked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "尚未提供檢查的規則，須由管理者自行確認。"
           }
         }
       }

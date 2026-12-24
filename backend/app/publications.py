@@ -7,7 +7,7 @@ from pydantic import Field, StrictInt, StringConstraints
 from . import staff
 from .workspace import Record
 
-LIMITATIONS = ['僅檢查既有排班限制；工時、休息、勞動法規、請假與假日檢查未提供。',
+LIMITATIONS = ['已檢查連續上班天數、兩班間隔與請假衝突；加班時數、例假、休息日與國定假日未檢查，不代表班表已符合勞動法規。',
                 '僅建立系統內通知；不傳送簡訊、Email 或推播。']
 
 Source = Literal['workspace', 'saved']
@@ -17,6 +17,8 @@ class PublishWrite(Record):
     source: Source
     revision: Annotated[str, StringConstraints(pattern=r'^[a-f0-9]{64}$')]
     expected_version: Annotated[StrictInt, Field(ge=0)]
+    # 有「建議確認」項目時，帶回草稿 check.confirm_token 表示店長已確認這些內容。
+    confirm_token: Annotated[str, StringConstraints(pattern=r'^[a-f0-9]{64}$')] | None = None
 
 
 class Conflict(ValueError):
@@ -91,9 +93,10 @@ def latest_version(db, week):
 
 
 def draft(db, week, source):
+    from . import publish_check  # rest_interval 會讀發布版，延後匯入避免循環
     revision, snapshot, _ = candidate(db, week, source)
     return {'week_start': week.isoformat(), 'latest_version': latest_version(db, week),
-            'revision': revision, 'snapshot': snapshot,
+            'revision': revision, 'snapshot': snapshot, 'check': publish_check.build(db, week, snapshot),
             'limitations': LIMITATIONS}
 
 
@@ -108,6 +111,7 @@ def publication(db, week, version):
 
 
 def publish(db, week, value, actor):
+    from . import publish_check
     # expected_version + revision 是重送識別；先查既有結果，草稿改動後重試亦不再通知。
     row = db.execute('SELECT revision,snapshot FROM publications WHERE week_start=? AND version=?',
                      (week.isoformat(), value.expected_version + 1)).fetchone()
@@ -122,6 +126,12 @@ def publish(db, week, value, actor):
         previous = publication(db, week, value.expected_version)
         if previous['revision'] == revision:
             return previous
+    # 檢查一律由伺服器重算；請假等資料可能在店長看完清單後才變動。
+    check = publish_check.build(db, week, snapshot)
+    if not check['can_publish']:
+        raise Conflict(f"還有 {check['counts']['block']} 項必須修正，無法發布。")
+    if check['confirm_token'] != value.confirm_token:
+        raise Conflict('有需要確認的項目，請重新檢查並逐項確認後再發布。')
     at = datetime.now(timezone.utc).isoformat()
     cursor = db.execute('INSERT INTO publications(week_start,version,revision,snapshot,published_at,actor) VALUES (?,?,?,?,?,?)',
                         (week.isoformat(), value.expected_version + 1, revision, encoded(snapshot), at, actor))

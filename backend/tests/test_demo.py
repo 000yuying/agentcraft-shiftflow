@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from starlette.requests import Request
-from app import auth, demo, main
+from app import auth, demo, main, staff
 from app.auth_http import WriteLimiter
 from app.proxy import client_ip, trusted_proxies
 
@@ -71,7 +71,12 @@ def test_demo_reset_clears_visitor_data_and_is_repeatable(demo_on):
             assert db.execute('SELECT COUNT(*) FROM attempts').fetchone()[0] == 0
             assert db.execute('SELECT COUNT(*) FROM schedules').fetchone()[0] == 0
             row = db.execute('SELECT data, result FROM workspace').fetchone()
-            assert json.loads(row[0]) == demo.workspace()
+            saved = json.loads(row[0])
+            # 重置時就配發固定編號，檢視者帳號才能連到示範員工。
+            assert [w.pop('code') for w in saved['workers']] == [f'E-{i:03d}' for i in range(1, 13)]
+            assert saved == demo.workspace()
+            linked = [w for w in staff.records(db) if w['account_username']]
+            assert [(w['name'], w['account_username'], w['account_status']) for w in linked] == [(demo.DEMO_EMPLOYEE, 'viewer@test.com', 'active')]
             assert json.loads(row[1])['status'] == 'feasible'
     token, status = auth.login('manager@test.com', PASSWORD, '203.0.113.9')
     assert status == 200 and auth.session(token)['role'] == 'manager'
