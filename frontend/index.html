@@ -93,6 +93,7 @@
   <path d="m6 9 6 6 6-6" />
 </svg></button>
           <nav aria-label="主要導覽" @click="menu&&closeMenu()">
+            <a v-if="!manager" href="#mine" :aria-current="page==='mine'?'page':null">我的班表</a>
             <a href="#availability" :aria-current="page==='availability'?'page':null">可上班時段</a>
             <a
               v-for="(label,key) in {schedule:pages.schedule,workers:pages.workers}"
@@ -210,6 +211,7 @@
               >
                 深色模式
               </button>
+              <a v-if="manager&&page==='schedule'&&result?.status==='feasible'" class="button-link" href="#publish">檢查並發布</a>
               <button v-if="page==='schedule'&&result&&rows.length" class="print-button" @click="printSchedule">{{search.trim()?'列印搜尋結果':'列印'}}</button>
               <button
                 v-if="manager&&page==='schedule'"
@@ -236,7 +238,7 @@
             </section>
             <template v-else>
 
-            <p v-if="!manager" class="banner">
+            <p v-if="!manager&&page!=='mine'" class="banner">
               檢視者：工作資料與班表由管理者建立
             </p>
             <p v-if="error" role="alert" class="alert">{{error}}</p>
@@ -247,6 +249,8 @@
               <button @click="importLegacy">匯入舊資料</button>
               <button @click="legacy=null">略過</button>
             </section>
+            <publish-page v-if="page==='publish'" :key="workspace.start" :start="workspace.start" :prepare="retrySave" :local-only="manual.length+leaves.length"></publish-page>
+            <mine-page v-if="page==='mine'"></mine-page>
             <availability-page v-show="page==='availability'" :dirty-change="value=>availabilityDirty=value"></availability-page>
             <fieldset :disabled="busy||!loaded" class="workspace">
               <template v-if="page==='schedule'">
@@ -505,7 +509,7 @@
           </main>
 
         </div>
-        <nav v-if="page==='workers'||page==='availability'" class="staff-bottom-nav" aria-label="手機底部導覽"><a href="#schedule"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <nav v-if="['workers','availability','mine','publish'].includes(page)" class="staff-bottom-nav" aria-label="手機底部導覽"><a :href="manager?'#schedule':'#mine'" :aria-current="page==='mine'||page==='publish'?'page':null"><svg class="ui-lucide" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M8 2v3" />
   <path d="M16 2v3" />
   <rect x="3" y="3" width="18" height="18" rx="2" />

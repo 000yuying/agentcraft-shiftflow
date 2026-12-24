@@ -39,7 +39,7 @@ try {
       if (path==='/api/availability/windows/current') return route.fulfill({json:{week_start:null,deadline:null,open:false}});
       if(path.startsWith('/api/')) return route.fulfill({status:404,json:{}});
       const file = path==='/'?'index.html':path==='/vue.js'?'node_modules/vue/dist/vue.esm-browser.prod.js':path.slice(1);
-      if (!['index.html','node_modules/vue/dist/vue.esm-browser.prod.js','app.js','schedule-model.js','theme.js','demo.js','app.css','tokens.css','fonts/inter-latin-wght-normal.woff2'].includes(file)) return route.fulfill({status:404,body:''});
+      if (!['index.html','node_modules/vue/dist/vue.esm-browser.prod.js','app.js','schedule-model.js','theme.js','demo.js','publish.js','app.css','tokens.css','fonts/inter-latin-wght-normal.woff2'].includes(file)) return route.fulfill({status:404,body:''});
       await route.fulfill({body:await readFile(new URL(file,root)),contentType:file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.woff2')?'font/woff2':'text/html'});
     });
     await page.goto('http://shiftflow.test/',{waitUntil:'domcontentloaded'});

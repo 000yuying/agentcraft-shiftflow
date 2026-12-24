@@ -6,7 +6,7 @@ import {createSSRApp} from 'vue';
 import {renderToString} from 'vue/server-renderer';
 const read=name=>readFile(new URL('../'+name,import.meta.url),'utf8');
 test('產品與展示不再含文字符號圖示；非品牌 SVG 均為 Lucide',async()=>{
-  for(const file of ['ui.js','ui-kit.html','index.html','login.html','404.html','app.js']){
+  for(const file of ['ui.js','ui-kit.html','index.html','login.html','404.html','app.js','publish.js']){
     const source=await read(file);
     assert.doesNotMatch(source,/[▦♙✓◷▥⌂⚙▣▯☁◌▤≡⇄◉⌕⚠♧⌁◇⊘⚒▾]/,file);
     for(const [,attrs] of source.matchAll(/<svg\b([^>]*)>/g)){
