@@ -93,7 +93,7 @@
   <path d="m6 9 6 6 6-6" />
 </svg></button>
           <nav aria-label="主要導覽" @click="menu&&closeMenu()">
-            <a v-if="!manager" href="#mine" :aria-current="page==='mine'?'page':null">我的班表</a>
+            <a v-if="hasOwnShifts" href="#mine" :aria-current="page==='mine'?'page':null">我的班表</a>
             <a href="#availability" :aria-current="page==='availability'?'page':null">可上班時段</a>
             <a
               v-for="(label,key) in {schedule:pages.schedule,workers:pages.workers}"

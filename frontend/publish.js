@@ -26,7 +26,7 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
           <div class="publish-lead">
             <div><h2>發布預覽 <span class="publish-badge" :class="published?'ok':'warn'">{{published?'已發布':'草稿'}}</span></h2>
             <p class="muted">發布前系統會先檢查一次；有「必須修正」的項目時不能發布。</p></div>
-            <strong v-if="draft" role="status" :class="blocked&&!published?'danger-text':pending.length&&!published?'warning-text':'success-text'">{{statusText}}</strong>
+            <strong v-if="draft" role="status" :class="blocked?'danger-text':pending.length?'warning-text':'success-text'">{{statusText}}</strong>
           </div>
           <p v-if="localOnly" class="publish-note">暫排與請假登記只存在這個瀏覽器頁面，不會一起發布。</p>
           <p v-if="loading" role="status" aria-busy="true">正在檢查班表…</p>
@@ -56,10 +56,11 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
             <li v-for="item in items" :key="item.id" :class="settled(item)?'ok':item.level">
               <span class="publish-mark" aria-hidden="true"><template v-if="settled(item)">${CHECK}</template><template v-else>${ALERT}</template></span>
               <div><b><span class="sr-only">{{levels[item.level]}}：</span>{{item.title}}</b><p>{{item.detail}}</p></div>
-              <a v-if="item.level==='block'&&!published" class="button-link" :href="item.rule==='rest_day'?'#workers':'#schedule'">{{item.rule==='rest_day'?'調整班數':'回週班表'}}</a>
+              <a v-if="item.level==='block'" class="button-link" :href="item.rule==='rest_day'?'#workers':'#schedule'">{{item.rule==='rest_day'?'調整班數':'回週班表'}}</a>
               <button v-else-if="item.level==='warn'&&!published" :aria-pressed="confirmed.includes(item.id)" :disabled="publishing" @click="toggle(item)">{{confirmed.includes(item.id)?'已確認':'我知道了'}}</button>
             </li>
           </ul>
+          <p v-if="published&&alerts" class="publish-note">發布後情況有變動。修改班表後，請再發布一次新版本。</p>
           <p class="publish-unchecked"><b>系統沒有檢查，請自行確認：</b>{{draft.check.not_checked.join('、')}}。</p>
           <p v-if="message" role="alert" class="alert">{{message}}</p>
           <button v-if="!published" class="primary publish-submit" :disabled="!ready||publishing" :aria-busy="publishing" @click="publish">{{publishing?'發布中…':submitLabel}}</button>
@@ -72,13 +73,16 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
       const items = computed(() => draft.value?.check.items ?? []);
       const days = computed(() => weekDays(props.start));
       const published = computed(() => !!draft.value && latest.value?.revision === draft.value.revision);
-      const settled = (item) => item.level === "ok" || published.value || confirmed.value.includes(item.id);
+      // 發布時確認過的內容沒有變，就不再提醒；有變動時照實顯示，不因為已發布就當作通過。
+      const accepted = computed(() => published.value && latest.value.confirm_token === draft.value.check.confirm_token);
+      const settled = (item) => item.level === "ok" || (item.level === "warn" && (accepted.value || confirmed.value.includes(item.id)));
       const done = computed(() => items.value.filter(settled).length);
       const blocked = computed(() => draft.value?.check.counts.block ?? 0);
-      const pending = computed(() => items.value.filter((i) => i.level === "warn" && !confirmed.value.includes(i.id)));
+      const pending = computed(() => items.value.filter((i) => i.level === "warn" && !settled(i)));
+      const alerts = computed(() => items.value.length - done.value);
       const ready = computed(() => !!draft.value && !published.value && !blocked.value && !pending.value.length);
       const statusText = computed(() =>
-        published.value ? "已發布，員工可以查看" : blocked.value ? `還有 ${blocked.value} 項必須修正` : pending.value.length ? `還有 ${pending.value.length} 項要確認` : "可以發布");
+        published.value ? (alerts.value ? `已發布，發布後有 ${alerts.value} 項狀況要處理` : "已發布，員工可以查看") : blocked.value ? `還有 ${blocked.value} 項必須修正` : pending.value.length ? `還有 ${pending.value.length} 項要確認` : "可以發布");
       const submitLabel = computed(() =>
         blocked.value ? `先修正 ${blocked.value} 個問題才能發布` : pending.value.length ? `先確認 ${pending.value.length} 個項目` : latest.value ? "發布新版本並通知員工" : "發布並通知員工");
       const rows = computed(() => {
@@ -133,15 +137,17 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
             source: "workspace", revision, expected_version: latest_version,
             ...(check.confirm_token ? { confirm_token: check.confirm_token } : {}),
           });
+          if (latest.value.latest_version > latest.value.version) await load(); // 別人已發布更新的版本
         } catch (e) {
           message.value = e.message;
           await load(); // 可能是班表或請假剛變動，重新取得最新檢查結果
+          if (published.value) message.value = ""; // 其實已發布成功，只是沒收到回應
         } finally {
           publishing.value = false;
         }
       }
       load();
-      return { draft, latest, confirmed, loading, publishing, failure, message, items, days, published, settled, done, blocked, pending, ready,
+      return { draft, latest, confirmed, loading, publishing, failure, message, items, days, published, settled, done, blocked, pending, alerts, ready,
         statusText, submitLabel, rows, notified, missed, readCount, nameOf, toggle, load, publish, levels: LEVELS, time: stamp };
     },
   };
@@ -157,13 +163,13 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
           <div class="card mine-summary"><div><small class="muted">{{record.code}}</small><h2>{{label(record.week_start)}} · {{record.shifts.length}} 班{{hours===null?'':' '+hours+' 小時'}}</h2><small class="muted">第 {{record.version}} 版，{{time(record.published_at)}} 發布</small></div><span v-if="notice&&!notice.read_at" class="publish-badge ok">新發布</span></div>
           <ol class="mine-days"><li v-for="day in days" :key="day.date" :class="{today:day.date===today}"><span class="mine-date"><small>週{{day.weekday}}</small><b>{{day.date.slice(5).replace('-','/')}}</b></span><template v-if="day.name"><span class="shift" :class="day.color">{{day.name}}</span><span>{{day.time||'時段未設定'}}<small v-if="day.overnight" class="muted"> 隔日下班</small></span></template><span v-else class="publish-rest">休</span></li></ol>
           <p v-if="message" role="alert" class="alert">{{message}}</p>
-          <button v-if="notice" class="publish-submit" :class="{primary:!notice.read_at}" :disabled="!!notice.read_at||saving" @click="acknowledge">{{notice.read_at?'已確認收到，店長會看到':saving?'送出中…':'確認收到班表'}}</button>
+          <p v-if="!notice" class="muted">這一版發布時你的帳號還沒連結，不需要在這裡確認；有疑問請直接問店長。</p>
+          <button v-else class="publish-submit" :class="{primary:!notice.read_at}" :disabled="!!notice.read_at||saving" @click="acknowledge">{{notice.read_at?'已確認收到，店長會看到':saving?'送出中…':'確認收到班表'}}</button>
         </template>
       </section>`,
     setup() {
-      const notices = ref([]), record = ref(null), week = ref("");
+      const notices = ref([]), weeks = ref([]), record = ref(null), week = ref("");
       const loading = ref(false), saving = ref(false), failure = ref(""), message = ref("");
-      const weeks = computed(() => [...new Set(notices.value.map((n) => n.week_start))].sort().reverse());
       const notice = computed(() => notices.value.find((n) => n.week_start === record.value?.week_start && n.version === record.value.version));
       const label = (start) => { const list = weekDays(start); return `${shortDate(list[0].date)} – ${shortDate(list[6].date)}`; };
       const days = computed(() => !record.value ? [] : weekDays(record.value.week_start).map((day) => {
@@ -184,10 +190,11 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
         failure.value = message.value = "";
         record.value = null;
         try {
-          const list = (await api("/api/notifications")).items;
+          const { items: list, weeks: published } = await api("/api/notifications");
           if (current !== request) return;
           notices.value = list;
-          week.value = target ?? list[0]?.week_start ?? "";
+          weeks.value = published;
+          week.value = [target, list[0]?.week_start, published[0]].find((w) => published.includes(w)) ?? "";
           if (!week.value) return;
           const value = await api(`/api/publications/${week.value}/mine`);
           if (current === request) record.value = value;
@@ -206,7 +213,9 @@ export function createPublishPages({ ref, computed, api, shiftHours, colorForTyp
           const saved = await api(`/api/notifications/${target.id}/read`, {}, "PUT");
           notices.value = notices.value.map((n) => (n.id === saved.id ? saved : n));
         } catch (e) {
-          message.value = e.message;
+          // 店長可能剛發布新版；重新載入讓員工看到要確認的是哪一版。
+          await load(target.week_start);
+          if (!failure.value && !notice.value?.read_at) message.value = e.message;
         } finally {
           saving.value = false;
         }

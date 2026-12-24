@@ -104,10 +104,13 @@ def publication(db, week, version):
     row = db.execute('SELECT * FROM publications WHERE week_start=? AND version=?', (week.isoformat(), version)).fetchone()
     if not row:
         raise LookupError()
+    snapshot = json.loads(row['snapshot'])
+    confirm_token = snapshot.pop('confirm_token', None)
     recipients = [dict(r) for r in db.execute('SELECT code,status,read_at FROM publication_recipients WHERE publication_id=? ORDER BY code', (row['id'],))]
     return {'week_start': row['week_start'], 'version': row['version'], 'revision': row['revision'],
             'published_at': row['published_at'], 'published_by': row['actor'],
-            'snapshot': json.loads(row['snapshot']), 'recipients': recipients, 'limitations': LIMITATIONS}
+            'latest_version': latest_version(db, week), 'confirm_token': confirm_token,
+            'snapshot': snapshot, 'recipients': recipients, 'limitations': LIMITATIONS}
 
 
 def publish(db, week, value, actor):
@@ -133,8 +136,10 @@ def publish(db, week, value, actor):
     if check['confirm_token'] != value.confirm_token:
         raise Conflict('有需要確認的項目，請重新檢查並逐項確認後再發布。')
     at = datetime.now(timezone.utc).isoformat()
+    # 一併留下店長確認過的內容，發布後才分得出哪些是新狀況；不計入 revision。
+    stored = {**snapshot, 'confirm_token': check['confirm_token']}
     cursor = db.execute('INSERT INTO publications(week_start,version,revision,snapshot,published_at,actor) VALUES (?,?,?,?,?,?)',
-                        (week.isoformat(), value.expected_version + 1, revision, encoded(snapshot), at, actor))
+                        (week.isoformat(), value.expected_version + 1, revision, encoded(stored), at, actor))
     for w in snapshot['workers']:
         person = people[w['code']]
         username = person['account_username']
@@ -153,10 +158,16 @@ def notifications(db, username, code, notification_id=None):
         row = next((r for r in rows if r['id'] == notification_id), None)
         if not row:
             raise LookupError()
+        if not row['read_at'] and row['version'] != latest_version(db, date.fromisoformat(row['week_start'])):
+            raise Conflict('班表已更新，請重新確認。')
         db.execute('UPDATE publication_recipients SET read_at=coalesce(read_at,?) WHERE id=?',
                    (datetime.now(timezone.utc).isoformat(), notification_id))
         return next(i for i in notifications(db, username, code)['items'] if i['id'] == notification_id)
-    return {'items': [{**dict(r), 'title': '班表已發布', 'channel': 'in_app'} for r in rows]}
+    # 通知不補發，但發布後才連結帳號的員工仍要看得到自己的班表，所以另列最新版有本人的週次。
+    weeks = db.execute('''SELECT p.week_start FROM publications p JOIN publication_recipients r ON r.publication_id=p.id
+        WHERE r.code=? AND p.version=(SELECT max(version) FROM publications WHERE week_start=p.week_start)
+        ORDER BY p.week_start DESC''', (code,)).fetchall()
+    return {'items': [{**dict(r), 'title': '班表已發布', 'channel': 'in_app'} for r in rows], 'weeks': [w['week_start'] for w in weeks]}
 
 
 def own_publication(db, week, code):

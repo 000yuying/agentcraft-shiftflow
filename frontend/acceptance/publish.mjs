@@ -49,8 +49,28 @@ try {
   await viewer.getByRole('button',{name:'確認收到班表'}).click();
   await viewer.getByRole('button',{name:'已確認收到，店長會看到'}).waitFor();
   await manager.reload();await manager.getByText('1 / 1 人已確認收到').waitFor();
-  // 人力吃緊：三人每天都要上班，一定有人連上七天，不能發布。
   const {workspace}=await manager.evaluate(async()=>(await fetch('/api/workspace?identity=code')).json());
+  // 員工頁停在舊版時按確認：改為載入新版，並請員工再確認一次。
+  const release=async(value,version)=>{
+    const {value:{result}}=await write(manager,value);assert.equal(result.status,'feasible',result.message);
+    await manager.reload();await manager.getByRole('button',{name:/發布新版本並通知員工|先確認/}).waitFor();
+    for(const button of await manager.getByRole('button',{name:'我知道了'}).all()) await button.click();
+    await manager.getByRole('button',{name:/發布新版本並通知員工/}).click();
+    await manager.getByRole('heading',{name:`第 ${version} 版已發布`}).waitFor();
+  };
+  const raised=n=>({...workspace,workers:workspace.workers.map((w,i)=>i?w:{...w,max:w.max+n})});
+  await release(raised(1),2);await viewer.reload();await viewer.getByText('第 2 版').first().waitFor();
+  await release(raised(2),3);
+  await viewer.getByRole('button',{name:'確認收到班表'}).click();
+  await viewer.getByText('班表已更新，請重新確認。').waitFor();await viewer.getByText('第 3 版').first().waitFor();
+  await viewer.getByRole('button',{name:'確認收到班表'}).click();await viewer.getByRole('button',{name:'已確認收到，店長會看到'}).waitFor();
+  // 店長本人也排班：連結員工資料後，看得到自己的班表；發布後才連結，所以不要求確認。
+  assert.equal(await manager.getByRole('link',{name:'我的班表'}).count(),0);
+  await manager.evaluate(async()=>{const {csrf,username}=await (await fetch('/api/auth/me')).json();const list=await (await fetch('/api/staff')).json();const person=(list.items??list).find(w=>!w.account_username);const r=await fetch('/api/staff/'+person.code,{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({...person,account_username:username,account_status:'active'})});if(!r.ok)throw Error(await r.text());});
+  await manager.reload();await manager.getByRole('link',{name:'我的班表'}).first().click();
+  await manager.getByText('不需要在這裡確認').waitFor();await shots(manager,'manager-mine');
+  await manager.goto(url+'/#publish');
+  // 人力吃緊：三人每天都要上班，一定有人連上七天，不能發布。
   const names=workspace.types.map(t=>t.name), days=[...new Set(Object.keys(workspace.demand).map(k=>k.slice(0,10)))].sort();
   const few=workspace.workers.slice(0,3).map(w=>({...w,max:7}));
   const demand=n=>Object.fromEntries(days.flatMap((d,i)=>names.map(k=>[`${d}_${k}`,n(i,k)])));
@@ -66,7 +86,7 @@ try {
   await shots(manager,'confirm');
   await manager.getByRole('button',{name:'我知道了'}).click();
   await manager.getByRole('button',{name:/發布新版本並通知員工/}).click();
-  await manager.getByRole('heading',{name:'第 2 版已發布'}).waitFor();
+  await manager.getByRole('heading',{name:'第 4 版已發布'}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('發布流程驗收通過：發布、員工確認、必須修正、逐項確認、四種畫面');
 } finally {await browser.close();}

@@ -439,6 +439,8 @@ const workspaceApp = {
       publish: "發布班表",
       mine: "我的班表",
     };
+    // 店長本人也排班時，同樣要能查看並確認自己的班表。
+    const hasOwnShifts = computed(() => !manager || staffRecords.value.some((w) => w.account_username === identity.username));
     const search = ref("");
     const dark = ref(document.documentElement.dataset.theme === "dark");
     // 系統外觀變動後同步切換鈕的無障礙狀態。
@@ -492,8 +494,7 @@ const workspaceApp = {
       page.value = Object.hasOwn(pages, location.hash.slice(1))
         ? location.hash.slice(1)
         : "schedule";
-      // 發布只給管理者；「我的班表」只給員工帳號。
-      if (page.value === (manager ? "mine" : "publish")) page.value = "schedule";
+      if (page.value === "publish" && !manager) page.value = "schedule";
       if (menu.value) closeMenu();
       if (selected.value) closeCandidates();
     }
@@ -1166,6 +1167,7 @@ const workspaceApp = {
       shiftColors,
       shiftColor,
       search,
+      hasOwnShifts,
       dark,
       changeTheme,
       drawer,

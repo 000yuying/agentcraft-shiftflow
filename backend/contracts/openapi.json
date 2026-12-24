@@ -2429,7 +2429,7 @@
             }
           },
           "409": {
-            "description": "無可行班表、員工識別不完整、草稿或發布版本已變更",
+            "description": "班表已有更新版本，須重新載入後確認",
             "content": {
               "application/json": {
                 "schema": {
@@ -5755,7 +5755,9 @@
           "published_by",
           "snapshot",
           "recipients",
-          "limitations"
+          "limitations",
+          "latest_version",
+          "confirm_token"
         ],
         "properties": {
           "week_start": {
@@ -5790,6 +5792,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "latest_version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "該週目前最新版本；大於 version 表示這份已被取代"
+          },
+          "confirm_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "發布時店長已確認內容的識別碼；沒有需確認項目或舊紀錄為 null"
           }
         }
       },
@@ -5896,7 +5910,8 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "items"
+          "items",
+          "weeks"
         ],
         "properties": {
           "items": {
@@ -5904,6 +5919,14 @@
             "items": {
               "$ref": "#/components/schemas/InAppNotification"
             }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "最新發布版包含本人的週次，由新到舊；與是否收到通知無關"
           }
         }
       },

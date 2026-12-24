@@ -306,3 +306,40 @@ def test_own_latest_publication_isolation(clients):
     other['active'] = False
     manager.put('/api/staff/' + other['code'], json=other)
     assert employee.get(url).status_code == 403
+
+
+def test_account_linked_after_publish_sees_schedule_without_backfill(clients):
+    manager, employee, person = clients
+    person.update(account_username=None, account_status='unlinked')
+    manager.put('/api/staff/' + person['code'], json=person)
+    manager.post(BASE, json=draft(manager))
+    person.update(account_username='viewer', account_status='active')
+    manager.put('/api/staff/' + person['code'], json=person)
+    assert employee.get('/api/notifications').json() == {'items': [], 'weeks': ['2026-12-07']}
+    assert employee.get(BASE + '/mine').json()['version'] == 1
+    assert manager.get(BASE).json()['items'][0]['recipients'][0]['status'] == 'unavailable'
+
+
+def test_outdated_version_cannot_be_acknowledged(clients):
+    manager, employee, _ = clients
+    body = draft(manager)
+    assert manager.post(BASE, json=body).json()['latest_version'] == 1
+    old = employee.get('/api/notifications').json()['items'][0]
+    data = manager.get('/api/workspace?identity=code').json()['workspace']
+    data['demand']['2026-12-08_早班'] = 1
+    manager.put('/api/workspace?identity=code', json={'workspace': data, 'generate': True})
+    manager.post(BASE, json=draft(manager))
+    refused = employee.put(f"/api/notifications/{old['id']}/read")
+    assert refused.status_code == 409 and '班表已更新' in refused.json()['error']
+    assert manager.get(BASE + '/versions/1').json()['recipients'][0]['read_at'] is None
+    # 重送舊請求會拿回舊版，但看得出已經有新版。
+    replay = manager.post(BASE, json=body).json()
+    assert (replay['version'], replay['latest_version']) == (1, 2)
+
+
+def test_publication_keeps_what_the_manager_confirmed(clients):
+    manager, _, _ = clients
+    body = draft(manager)
+    value = manager.post(BASE, json=body).json()
+    assert value['confirm_token'] == body.get('confirm_token')
+    assert 'confirm_token' not in value['snapshot']

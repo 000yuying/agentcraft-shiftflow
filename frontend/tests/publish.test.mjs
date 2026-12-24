@@ -14,7 +14,7 @@ function draftOf(items,revision='a'.repeat(64),token='b'.repeat(64)) {
   return {week_start:START,latest_version:0,revision,limitations:[],check:{status:'ok',can_publish:!count('block'),counts:{ok:count('ok'),warn:count('warn'),block:count('block')},confirm_token:count('warn')?token:null,items,not_checked:['每月加班時數上限']},
     snapshot:{types,workers:[{code:'E-001',name:'林沐晴'}],result:{assignments:[{shift_id:START+'_早班',date:START,worker_ids:['E-001']}]}}};
 }
-const published=(draft,version=1)=>({version,revision:draft.revision,published_at:'2026-12-04T08:05:00Z',published_by:'店長',snapshot:draft.snapshot,recipients:[{code:'E-001',status:'recorded',read_at:null},{code:'E-002',status:'unavailable',read_at:null}]});
+const published=(draft,version=1)=>({version,revision:draft.revision,published_at:'2026-12-04T08:05:00Z',published_by:'店長',latest_version:version,confirm_token:draft.check.confirm_token,snapshot:draft.snapshot,recipients:[{code:'E-001',status:'recorded',read_at:null},{code:'E-002',status:'unavailable',read_at:null}]});
 function open(name,routes,props={}) {
   const calls=[];
   const api=async(path,body,method)=>{calls.push({path,body,method});const value=routes[path+(body?' '+(method??'POST'):'')];if(value instanceof Error)throw value;return structuredClone(typeof value==='function'?value(body):value);};
@@ -59,9 +59,10 @@ test('資料尚未儲存或沒有可行班表時不顯示清單，並可重試',
   const html=await t.render();assert.match(html,/尚未產生可行結果/);assert.match(html,/重新檢查/);assert.match(html,/不會一起發布/);assert.doesNotMatch(html,/發布前檢查清單/);
 });
 const note=(id,week,version,read_at=null)=>({id,week_start:week,version,read_at,published_at:'2026-12-04T08:05:00Z',title:'班表已發布',channel:'in_app'});
+const inbox=(items,weeks=[...new Set(items.map(n=>n.week_start))])=>({items,weeks});
 const own=(week,version,shifts=[{id:week+'_晚班',date:week}])=>({week_start:week,version,published_at:'2026-12-04T08:05:00Z',code:'E-001',shifts,types,limitations:[]});
 test('員工看到最新發布的本人班次、時數與跨日提示，確認後更新狀態',async()=>{
-  const t=open('minePage',{'/api/notifications':{items:[note(3,START,2),note(1,START,1)]},[BASE+'/mine']:own(START,2),'/api/notifications/3/read PUT':note(3,START,2,'2026-12-04T09:00:00Z')});await tick();await tick();
+  const t=open('minePage',{'/api/notifications':inbox([note(3,START,2),note(1,START,1)]),[BASE+'/mine']:own(START,2),'/api/notifications/3/read PUT':note(3,START,2,'2026-12-04T09:00:00Z')});await tick();await tick();
   assert.equal(t.s.hours.value,8);let html=await t.render();
   assert.match(html,/12\/07 – 12\/13 · 1 班 8 小時/);assert.match(html,/隔日下班/);assert.match(html,/新發布/);assert.equal((html.match(/>休</g)||[]).length,6);
   await t.s.acknowledge();html=await t.render();assert.match(html,/已確認收到，店長會看到/);assert.doesNotMatch(html,/新發布/);
@@ -69,15 +70,42 @@ test('員工看到最新發布的本人班次、時數與跨日提示，確認�
 });
 test('多週可切換；沒有發布、未連結帳號與班別時段不明都有清楚說明',async()=>{
   const next='2026-12-14';
-  const t=open('minePage',{'/api/notifications':{items:[note(2,next,1),note(1,START,1)]},[`/api/publications/${next}/mine`]:own(next,1,[]),[BASE+'/mine']:{...own(START,1),types:[]}});await tick();await tick();
+  const t=open('minePage',{'/api/notifications':inbox([note(2,next,1),note(1,START,1)]),[`/api/publications/${next}/mine`]:own(next,1,[]),[BASE+'/mine']:{...own(START,1),types:[]}});await tick();await tick();
   assert.equal(t.s.week.value,next);assert.equal(t.s.hours.value,0);await t.s.load(START);assert.equal(t.s.record.value.week_start,START);assert.equal(t.s.hours.value,null);assert.match(await t.render(),/時段未設定/);
-  const empty=open('minePage',{'/api/notifications':{items:[]}});await tick();assert.match(await empty.render(),/還沒有發布給你的班表/);
+  const empty=open('minePage',{'/api/notifications':inbox([])});await tick();assert.match(await empty.render(),/還沒有發布給你的班表/);
   const unlinked=open('minePage',{'/api/notifications':Error('帳號尚未明確連結員工。')});await tick();assert.match(await unlinked.render(),/請店長到「員工」頁設定/);
 });
 test('窄格只縮寫整點時段',()=>{
   assert.equal(compactTime('23:00–07:00'),'23–07');assert.equal(compactTime('07:30–15:30'),'07:30–15:30');assert.equal(compactTime('看情況'),'看情況');assert.equal(compactTime(undefined),undefined);
 });
 test('確認收到失敗時保留按鈕並顯示原因',async()=>{
-  const t=open('minePage',{'/api/notifications':{items:[note(3,START,1)]},[BASE+'/mine']:own(START,1),'/api/notifications/3/read PUT':Error('連線中斷')});await tick();await tick();
+  const t=open('minePage',{'/api/notifications':inbox([note(3,START,1)]),[BASE+'/mine']:own(START,1),'/api/notifications/3/read PUT':Error('連線中斷')});await tick();await tick();
   await t.s.acknowledge();assert.equal(t.s.message.value,'連線中斷');assert.equal(t.s.saving.value,false);assert.match(await t.render(),/確認收到班表/);
+});
+test('發布後出現新的請假衝突時不顯示為通過；內容沒變則不再提醒',async()=>{
+  const warn=item('rest_interval','warn',{worker_code:'E-001'}),first=draftOf([warn]);
+  const t=manager([warn],{[BASE]:{items:[published(first)]}});await tick();
+  assert.equal(t.s.published.value,true);assert.equal(t.s.alerts.value,0);assert.match(t.s.statusText.value,/員工可以查看/);
+  t.routes[BASE+'/draft?source=workspace']=draftOf([warn,item('leave_full','block',{worker_code:'E-001',dates:[START]})]);await t.s.load();
+  assert.equal(t.s.published.value,true);assert.equal(t.s.alerts.value,1);assert.match(t.s.statusText.value,/發布後有 1 項狀況/);
+  const html=await t.render();assert.match(html,/回週班表/);assert.match(html,/再發布一次新版本/);assert.match(html,/1 \/ 2 通過/);
+});
+test('發布成功但沒收到回應時，不留下錯誤訊息',async()=>{
+  const t=manager([item('coverage','ok')]);await tick();
+  t.routes[BASE+' POST']=()=>{t.routes[BASE]={items:[published(t.draft)]};throw Error('連線中斷');};
+  await t.s.publish();assert.equal(t.s.published.value,true);assert.equal(t.s.message.value,'');
+});
+test('重送拿回舊版時，改為顯示目前最新版',async()=>{
+  const t=manager([item('coverage','ok')]);await tick();
+  const newer=published(draftOf([item('coverage','ok')],'e'.repeat(64)),2);
+  t.routes[BASE+' POST']=()=>({...published(t.draft),latest_version:2});t.routes[BASE]={items:[newer]};
+  await t.s.publish();assert.equal(t.s.latest.value.version,2);assert.equal(t.s.published.value,false);
+});
+test('員工確認時已有新版：重新載入並請員工再確認',async()=>{
+  const t=open('minePage',{'/api/notifications':inbox([note(1,START,1)]),[BASE+'/mine']:own(START,1),'/api/notifications/1/read PUT':()=>{t.routes['/api/notifications']=inbox([note(3,START,2),note(1,START,1)]);t.routes[BASE+'/mine']=own(START,2);throw Error('班表已更新，請重新確認。');}});await tick();await tick();
+  await t.s.acknowledge();assert.equal(t.s.record.value.version,2);assert.equal(t.s.message.value,'班表已更新，請重新確認。');assert.match(await t.render(),/確認收到班表/);
+});
+test('發布後才連結帳號：沒有通知也看得到班表，但不顯示確認按鈕',async()=>{
+  const t=open('minePage',{'/api/notifications':inbox([],[START]),[BASE+'/mine']:own(START,1)});await tick();await tick();
+  const html=await t.render();assert.match(html,/12\/07 – 12\/13 · 1 班/);assert.match(html,/不需要在這裡確認/);assert.doesNotMatch(html,/確認收到班表/);
 });
