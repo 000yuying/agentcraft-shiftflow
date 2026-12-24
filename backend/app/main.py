@@ -100,7 +100,7 @@ def latest_schedule(identity: Literal['name', 'code'] = 'name'):
             return {'payload': None, 'result': None}
         payload, result = json.loads(row['payload']), json.loads(row['result'])
         if identity == 'name':
-            mapping = staff.aliases(staff.records(db))
+            mapping = staff.current_aliases(db)
             for w in payload.get('workers', []):
                 w['id'] = mapping.get(w['id'], w['id'])
             result = staff.remap_result(result, mapping)
@@ -156,6 +156,8 @@ if os.environ.get("SHIFTFLOW_ENV", "development").strip().lower() != "production
 from . import staff
 from .staff_http import install as install_staff, read_body, BodyTooLarge
 install_staff(app)
+from .stores_http import install as install_stores
+install_stores(app)
 
 
 @app.get('/api/workspace')
@@ -198,5 +200,15 @@ install_availability(app)
 from .publications_http import install as install_publications
 install_publications(app)
 
+from .reports_http import install as install_reports
+install_reports(app)
+from .leave_http import install as install_leave
+install_leave(app)
+from .attendance_http import install as install_attendance
+install_attendance(app)
+from .rest_rules_http import install as install_rest_rules
+install_rest_rules(app)
+from .rest_interval_http import install as install_rest_interval
+install_rest_interval(app)
 from .leave_rules_http import install as install_leave_rules
 install_leave_rules(app)

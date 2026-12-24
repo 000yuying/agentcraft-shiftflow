@@ -68,6 +68,7 @@ def reset():
     secret = password()
     if not secret:
         raise ValueError(f'{PASSWORD_ENV} 未設定或不足 12 字元，拒絕重置。')
+    from . import stores
     from .scheduling import solve_schedule
     from .workspace import Workspace
     data = workspace()
@@ -80,10 +81,14 @@ def reset():
     with auth.database() as db:
         db.execute('BEGIN IMMEDIATE')
         try:
-            for table in ('publication_recipients', 'publications', 'sessions', 'attempts', 'users', 'workspace', 'schedules', 'staff', 'staff_history', 'availability_windows', 'availabilities'):
+            for table in ('publication_recipients', 'publications', 'sessions', 'attempts', 'users', 'workspace', 'schedules', 'staff', 'staff_history', 'availability_windows', 'availabilities', 'leave_attachments', 'leave_requests', 'punches', 'punch_requests'):
                 db.execute(f'DELETE FROM {table}')
             db.executemany('INSERT INTO users VALUES (?, ?, ?, ?)', users)
             db.execute('INSERT INTO workspace VALUES (1, ?, ?)', (json.dumps(data, ensure_ascii=False), json.dumps(result, ensure_ascii=False)))
+            # 帳號重建後不得沿用舊的總部授權或班表所屬門市。
+            stores.schema(db)
+            db.execute('DELETE FROM hq_access')
+            db.execute('DELETE FROM stores')
         except sqlite3.Error:
             db.rollback()
             raise
