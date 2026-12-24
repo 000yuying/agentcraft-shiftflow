@@ -45,7 +45,8 @@ def publish(client, week):
     assert draft.status_code == 200, draft.text
     body = draft.json()
     response = client.post(f'/api/publications/{week}', json={
-        'source': 'workspace', 'revision': body['revision'], 'expected_version': body['latest_version']})
+        'source': 'workspace', 'revision': body['revision'], 'expected_version': body['latest_version'],
+        'confirm_token': body['check']['confirm_token']})
     assert response.status_code == 200, response.text
 
 
@@ -215,7 +216,8 @@ def test_previous_week_published_from_saved_source_has_no_times():
     week = (START - timedelta(days=7)).isoformat()
     draft = client.get(f'/api/publications/{week}/draft?source=saved').json()
     assert client.post(f'/api/publications/{week}', json={
-        'source': 'saved', 'revision': draft['revision'], 'expected_version': 0}).status_code == 200
+        'source': 'saved', 'revision': draft['revision'], 'expected_version': 0,
+        'confirm_token': draft['check']['confirm_token']}).status_code == 200
     seed({'E-001': [(0, '早班')]})
     body = client.get(PATH).json()
     assert body['status'] == 'incomplete' and body['previous_week']['status'] == 'partial'

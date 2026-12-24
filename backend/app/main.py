@@ -127,6 +127,10 @@ def schedule_model():
 def demo_script():
     return FileResponse(FRONTEND / "demo.js", media_type="text/javascript")
 
+@app.get("/publish.js", include_in_schema=False)
+def publish_script():
+    return FileResponse(FRONTEND / "publish.js", media_type="text/javascript")
+
 @app.get("/theme.js", include_in_schema=False)
 def theme_script():
     return FileResponse(FRONTEND / "theme.js", media_type="text/javascript")

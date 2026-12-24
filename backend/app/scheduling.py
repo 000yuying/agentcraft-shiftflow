@@ -7,8 +7,60 @@ def _identifier(value):
     return isinstance(value, str) and bool(value.strip()) and len(value) <= 80
 
 
-def solve_schedule(payload):
-    """輸入合成排班需求；不讀寫 HTTP、資料庫或其他產品資料。"""
+def short_rest_pairs(shifts, types):
+    """列出「前一天的班、隔天的班」中間隔不足 11 小時的組合；時段無法辨識的班別略過。"""
+    from .rest_interval import REQUIRED_MINUTES, span
+    times = {t["name"]: t["time"] for t in types}
+    spans = {}
+    for shift in shifts:
+        start, end, reason = span(shift["date"], times.get(shift["id"].removeprefix(f"{shift['date']}_")))
+        if not reason:
+            spans[shift["id"]] = (date.fromisoformat(shift["date"]), start, end)
+    pairs = {}
+    for first, (day, _, end) in spans.items():
+        near = [second for second, (other, start, _) in spans.items()
+                if (other - day).days == 1 and (start - end).total_seconds() < REQUIRED_MINUTES * 60]
+        if near:
+            pairs[first] = near
+    return pairs
+
+
+def _improve_rest(model, first, choices, workers, shifts, dates, types):
+    """以既有可行解為起點，最小化休息問題；時間內沒有更好的結果就沿用原解。"""
+    ids = [shift["id"] for shift in shifts]
+    pairs = short_rest_pairs(shifts, types)
+    # 同一人每天最多一班，因此以「隔天所有太近的班」合併成一條限制即可。
+    grouped = {}
+    for sid, near in pairs.items():
+        day = next(d for d, items in dates.items() if sid in items)
+        grouped.setdefault((day, tuple(near)), []).append(sid)
+    costs = []
+    for wi, worker in enumerate(workers):
+        for gi, ((_, near), group) in enumerate(grouped.items()):
+            broken = model.new_bool_var(f"r{wi}_{gi}")
+            model.add(sum(choices[worker["id"], s] for s in (*group, *near)) <= 1 + broken)
+            costs.append(broken)
+        if len(dates) == 7:
+            full = model.new_bool_var(f"f{wi}")
+            model.add(sum(choices[worker["id"], s] for s in ids) <= 6 + full)
+            costs.append(20 * full)  # 七天全上會擋發布，優先避開
+    if not costs:
+        return first
+    model.minimize(sum(costs))
+    for choice in choices.values():
+        model.add_hint(choice, first.value(choice))
+    solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 2
+    solver.parameters.num_search_workers = 1
+    return solver if solver.solve(model) in (cp_model.OPTIMAL, cp_model.FEASIBLE) else first
+
+
+def solve_schedule(payload, types=None):
+    """輸入合成排班需求；不讀寫 HTTP、資料庫或其他產品資料。
+
+    提供 types（班別時段）時，先求出可行班表，再用剩餘時間盡量減少
+    「連續七天上班」與「兩班間隔不足 11 小時」；人力需求優先，避不開時仍會回傳班表。
+    """
     if not isinstance(payload, dict):
         raise ValueError("排班輸入必須為物件")
     workers, shifts = payload.get("workers"), payload.get("shifts")
@@ -60,9 +112,12 @@ def solve_schedule(payload):
     status = solver.solve(model)
     if status == cp_model.INFEASIBLE:
         return {"status": "infeasible", "assignments": [], "message": "目前可用人員、單日一班與班數上限無法同時滿足需求；請調整後再求解。"}
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) and types:
+        solver = _improve_rest(model, solver, choices, workers, shifts, dates, types)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return {"status": "unknown", "assignments": [], "message": "時間內未取得可行班表；不能視為已證明無解。"}
     return {"status": "feasible", "assignments": [
         {"shift_id": shift["id"], "date": shift["date"], "worker_ids": [
             worker["id"] for worker in workers if solver.value(choices[worker["id"], shift["id"]])
-        ]} for shift in shifts], "message": "可行班表，請人工檢查；尚未涵蓋工時、休息及勞動法規。"}
+        ]} for shift in shifts], "message": "可行班表，已盡量避開連續七天上班與間隔不足 11 小時；請在發布前確認檢查結果。" if types
+        else "可行班表，請人工檢查；尚未涵蓋工時、休息及勞動法規。"}

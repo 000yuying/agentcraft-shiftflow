@@ -16,6 +16,7 @@ TYPES = ({'name': '早班', 'time': '07:00–15:00', 'color': 'amber'},
          {'name': '中班', 'time': '15:00–23:00', 'color': 'mid'},
          {'name': '晚班', 'time': '23:00–07:00', 'color': 'late'})
 START = '2026-12-07'
+DEMO_EMPLOYEE = '陳星禾'
 
 
 def _env(name):
@@ -68,12 +69,12 @@ def reset():
     secret = password()
     if not secret:
         raise ValueError(f'{PASSWORD_ENV} 未設定或不足 12 字元，拒絕重置。')
-    from . import stores
+    from . import staff, stores
     from .scheduling import solve_schedule
     from .workspace import Workspace
     data = workspace()
     # 先在交易外求解，讓訪客第一次登入就看到排好的週班表。
-    result = solve_schedule(Workspace.model_validate(data).payload())
+    result = solve_schedule(Workspace.model_validate(data).payload(), data['types'])
     users = []
     for account in ACCOUNTS:
         salt = secrets.token_hex(16)
@@ -89,6 +90,10 @@ def reset():
             stores.schema(db)
             db.execute('DELETE FROM hq_access')
             db.execute('DELETE FROM stores')
+            # 檢視者帳號連到一位示範員工，才能試用「我的班表」與發布通知。
+            staff.migrate(db)
+            person = next(w for w in staff.records(db) if w['name'] == DEMO_EMPLOYEE)
+            staff.record_change(db, person, {**person, 'account_username': ACCOUNTS[1]['email'], 'account_status': 'active'}, '示範資料')
         except sqlite3.Error:
             db.rollback()
             raise

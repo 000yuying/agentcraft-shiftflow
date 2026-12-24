@@ -16,3 +16,5 @@ import "./assets.test.mjs";
 import "./availability.test.mjs";
 
 import "./error-pages.test.mjs";
+
+import "./publish.test.mjs";
