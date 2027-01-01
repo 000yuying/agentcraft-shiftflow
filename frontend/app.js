@@ -27,6 +27,7 @@ import {
 } from "/schedule-model.js";
 import { toggleTheme } from "/theme.js";
 import { loadDemo, showDemoBanner } from "/demo.js";
+import { createPublishPages } from "/publish.js";
 loadDemo().then((demo) => demo && showDemoBanner(demo));
 const identityResponse = await fetch("/api/auth/me", {
   signal: AbortSignal.timeout(10000),
@@ -435,7 +436,11 @@ const workspaceApp = {
       types: "班別",
       demand: "人力需求",
       availability: "可上班時段",
+      publish: "發布班表",
+      mine: "我的班表",
     };
+    // 店長本人也排班時，同樣要能查看並確認自己的班表。
+    const hasOwnShifts = computed(() => !manager || staffRecords.value.some((w) => w.account_username === identity.username));
     const search = ref("");
     const dark = ref(document.documentElement.dataset.theme === "dark");
     // 系統外觀變動後同步切換鈕的無障礙狀態。
@@ -489,6 +494,7 @@ const workspaceApp = {
       page.value = Object.hasOwn(pages, location.hash.slice(1))
         ? location.hash.slice(1)
         : "schedule";
+      if (page.value === "publish" && !manager) page.value = "schedule";
       if (menu.value) closeMenu();
       if (selected.value) closeCandidates();
     }
@@ -982,6 +988,8 @@ const workspaceApp = {
     const title = computed(() =>
       page.value === "schedule"
         ? `${md(days.value[0])} – ${md(days.value[6])} 週班表`
+        : page.value === "publish"
+        ? `發布 ${md(days.value[0])} – ${md(days.value[6])} 班表`
         : pages[page.value],
     );
     // 載入合成示範資料。
@@ -1159,6 +1167,7 @@ const workspaceApp = {
       shiftColors,
       shiftColor,
       search,
+      hasOwnShifts,
       dark,
       changeTheme,
       drawer,
@@ -1212,6 +1221,9 @@ const workspaceApp = {
   },
 };
 workspaceApp.components.AvailabilityPage = availabilityPage;
+const { publishPage, minePage } = createPublishPages({ ref, computed, api, shiftHours, colorForType });
+workspaceApp.components.PublishPage = publishPage;
+workspaceApp.components.MinePage = minePage;
 const initialLoading = document.querySelector("#initial-loading");
 const loadingMarkup = initialLoading?.innerHTML ?? "";
 initialLoading?.remove?.();

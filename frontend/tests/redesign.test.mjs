@@ -263,7 +263,8 @@ export async function loadApp(role = "manager", onlyOne = false, options = {}) {
     .replace(
       'import { loadDemo, showDemoBanner } from "/demo.js";',
       "const loadDemo=async()=>null,showDemoBanner=()=>{};",
-    );
+    )
+    .replace('from "/publish.js"', `from ${JSON.stringify(new URL("../publish.js", import.meta.url).href)}`);
   src =
     src.slice(0, src.indexOf("if (identityResponse?.ok) {")) +
     "\nexport {workspaceApp};\n//" +

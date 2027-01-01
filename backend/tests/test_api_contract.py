@@ -16,7 +16,7 @@ def test_contract_routes():
     # include_in_schema 篩選而漏掉未公開在自動文件的 JSON API。
     # Mount 僅提供 Swagger 靜態資產；框架自動 HEAD／OPTIONS 不列入。
     pages = {'/', '/login', '/app.js', '/vue.js', '/tokens.css', '/app.css',
-             '/schedule-model.js', '/theme.js', '/demo.js', '/docs', '/openapi.json',
+             '/schedule-model.js', '/theme.js', '/demo.js', '/publish.js', '/docs', '/openapi.json',
              '/fonts/inter-latin-wght-normal.woff2'}
     actual = {(route.path, method.lower()) for route in main.app.routes
               if isinstance(route, APIRoute) and route.path not in pages

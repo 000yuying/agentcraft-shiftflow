@@ -294,6 +294,6 @@ def write_workspace(value, actor, identity):
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         data = sync_workspace(db, value.workspace, actor, identity)
-        result = solve_schedule(scheduling_payload(db, data)) if value.generate else None
+        result = solve_schedule(scheduling_payload(db, data), data['types']) if value.generate else None
         save_workspace(db, data, result)
         return present(data, result, identity)

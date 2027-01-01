@@ -116,7 +116,8 @@ def test_schedule_metrics_only_for_designated_store(world):
     assert (ready['assigned'], ready['shortage'], ready['coverage_percent']) == (1, 0, 100.0)
     base = '/api/publications/2026-12-07'
     draft = manager.get(base + '/draft?source=workspace').json()
-    body = {'source': 'workspace', 'revision': draft['revision'], 'expected_version': 0}
+    body = {'source': 'workspace', 'revision': draft['revision'], 'expected_version': 0,
+            'confirm_token': draft['check']['confirm_token']}
     assert manager.post(base, json=body).status_code == 200
     published = by_name(manager)['甲店']['schedule']
     assert published['status'] == 'published' and published['version'] == 1
@@ -154,7 +155,8 @@ def test_zero_max_shifts_is_not_available(world):
     assert ready['generated'] is True and ready['days'][1]['available'] == 1
     base = '/api/publications/2026-12-07'
     draft = manager.get(base + '/draft?source=workspace').json()
-    body = {'source': 'workspace', 'revision': draft['revision'], 'expected_version': 0}
+    body = {'source': 'workspace', 'revision': draft['revision'], 'expected_version': 0,
+            'confirm_token': draft['check']['confirm_token']}
     assert manager.post(base, json=body).status_code == 200
     published = by_name(manager)['甲店']['schedule']
     assert published['status'] == 'published' and published['days'][1]['available'] == 1

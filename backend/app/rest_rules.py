@@ -22,6 +22,11 @@ def worst(levels):
     return max(levels, key=LEVELS.index, default='ok')
 
 
+def dates_of(shifts):
+    """班次清單轉成有排班的日期集合。"""
+    return {date.fromisoformat(s['date']) for s in shifts}
+
+
 def check_worker(week, worked):
     """worked 為該員工有排班的日期集合；回傳逐日連續天數與連續區間。"""
     days, runs, run = [], [], 0
