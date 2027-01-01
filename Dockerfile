@@ -13,6 +13,7 @@ COPY backend/alembic.ini .
 COPY backend/migrations migrations
 COPY backend/scripts scripts
 COPY frontend/*.html frontend/*.js frontend/*.css /app/frontend/
+COPY frontend/fonts /app/frontend/fonts
 COPY --from=frontend /src/frontend/node_modules/vue/dist/vue.esm-browser.prod.js /app/frontend/node_modules/vue/dist/
 # 帳號、工作區與已保存班表都在 SQLite；/data 掛具名 volume 保存。
 RUN install -d -o 10001 -g 10001 -m 700 /data

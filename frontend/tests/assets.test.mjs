@@ -33,3 +33,6 @@ test('Inter 本機 WOFF2、OFL 授權及 font-face 路徑正確',async()=>{
   assert.match(await read('dev-ui.mjs'),/assets.set\('\/fonts\/inter-latin-wght-normal.woff2','fonts\/inter-latin-wght-normal.woff2'\)/);
   assert.doesNotMatch(css,/https?:\/\//);
 });
+test('Docker 映像會帶入字型，示範站才不會回 500',async()=>{
+  assert.match(await read('../Dockerfile'),/^COPY frontend\/fonts \/app\/frontend\/fonts$/m);
+});
